@@ -10,4 +10,4 @@
 - Hearts and the 炎 are 94% opaque at the middle and thin outwards, so fire shows through towards the edge. Change it: `.94` and the `exp` falloff in `HEART_FS` (`src/shaders.js`), then rerun `tools/bake-heart.mjs`.
 - Fire colors blend gradually by default; the picker's "Gradual colors" switch turns stripes back on, in the fire, the swatches and the cursor heart. Change the default: `gradual` in `look` (`src/fire.js`).
 - Text is sharp with a violet glow (`--halo` in `src/style.css`). Gradients and the transition's timing follow curves that are smooth in all derivatives (`smooth` in `build.mjs`, `glide` in `src/fire.js`).
-- Fonts: Eagle Lake everywhere, Yuji Boku for 炎. Change them in `src/style.css`.
+- Fonts: Eagle Lake for the title, Cormorant Upright 700 for everything else, Yuji Boku for 炎. Change them in `src/style.css`.
