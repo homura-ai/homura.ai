@@ -10,4 +10,4 @@
 - Hearts and the 炎 are 94% opaque at the middle and thin outwards, so fire shows through towards the edge. Change it: `.94` and the `exp` falloff in `HEART_FS` (`src/shaders.js`), then rerun `tools/bake-heart.mjs`.
 - Fire colors blend gradually by default; the picker's "Gradual colors" switch turns stripes back on, in the fire, the swatches and the cursor heart. Change the default: `gradual` in `look` (`src/fire.js`).
 - Text, toast, buttons and picker fade from their middle outwards; text never drops below about 60% opacity, so it stays readable. Change it: `--fade` and `--fade-text` (`src/style.css`).
-- Fonts: New Rocker everywhere, Yuji Boku for 炎. Change them in `src/style.css`.
+- Fonts: Eagle Lake everywhere, Yuji Boku for 炎. Change them in `src/style.css`.
