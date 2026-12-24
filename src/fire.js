@@ -200,14 +200,14 @@ export async function createScene({ calm }) {
     pen.textContent = ''; hearts = [];
     for (let key = 0; key <= SMALL; key++) {
       const main = !key, x = W / 2, y = H / 2, el = document.createElement('button'), size = main ? big : pip;
-      const h = { key, main, x, y, d: 0, size, el, seed: rand(key * 17 + 3), born: time, lit: false, fire: 0, ...loose(), extra: 0, kick: 0, tapped: -9, burn: 0, warm: 0, rate: 1, lost: 0, fuel: 0, fade: 0.6, touched: 0, gustX: 0, gustY: 0, airX: 0, airY: 0, resting: 0 };
+      const h = { key, main, x, y, d: 0, size, el, seed: rand(key * 17 + 3), born: time, lit: false, fire: 0, ...loose(), extra: 0, kick: 0, tapped: -9, burn: 0, warm: 0, rate: 1, lost: 0, fuel: 0, fade: 0.6, touched: 0, gustX: 0, gustY: 0, airX: 0, airY: 0, offX: 0, offY: 0, resting: 0 };
       const was = old.get(key);
       h.free = !main; h.atX = x; h.atY = y; h.dx = h.dy = 0; // free, its x and y move; its button was made at atX, atY
       if (was) {
         // After a resize a heart carries on from where it was: a free one from the same place on the new screen.
         for (const k of ['shared', 'born', 'lit', 'fire', 'extra', 'tapped', 'burn', 'warm', 'rate', 'lost', 'fuel', 'fade', 'touched', 'resting']) h[k] = was[k];
         inherit(h, was); h.swell = (1 + was.swell) * was.size / size - 1;
-        if (main) { h.ox += was.x - x; h.oy += was.y - y; } else { h.x = (was.x / field.W) * W; h.y = (was.y / field.H) * H; }
+        if (main) { h.ox += was.x - x; h.oy += was.y - y; } else { h.x = (was.x / field.W) * W; h.y = (was.y / field.H) * H; h.offX = (was.offX / field.W) * W; h.offY = (was.offY / field.H) * H; }
       }
       el.type = 'button'; el.className = main ? 'heart great' : 'heart';
       el.style.cssText = `left:${x}px;top:${y}px;width:${size}px;height:${size}px`;
