@@ -46,10 +46,12 @@ body[data-view=home] #enter, body[data-view=enter] #home { display: none; }
 @starting-style { #panel:not([hidden]) { opacity: 0; transform: scale(.85); } }
 #panel fieldset { border: 0; padding: 0; min-width: 0; }
 #panel legend { padding: 0; margin-bottom: 10px; font-size: 1.05rem; color: #fff; }
-.modes { display: flex; gap: 4px; background: #000; border-radius: 12px; padding: 4px; }
-.modes label { flex: 1; position: relative; cursor: pointer; }
+.modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.modes label { position: relative; cursor: pointer; }
 .modes input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
-.modes span { display: block; padding: 9px 6px; text-align: center; border-radius: 9px; transition: background .2s, color .2s; }
+.modes span { display: grid; gap: 6px; padding: 6px 4px 7px; text-align: center; font-size: .84rem; line-height: 1.1; border-radius: 11px; transition: background .2s, color .2s; }
+.modes i { height: 30px; border-radius: 7px; }
+.modes label:hover span { background: #34134a; }
 .modes input:checked + span { background: var(--lilac); color: #1d0640; }
 .modes input:focus-visible + span { outline: 3px solid #ffd2a8; }
 #yours { display: grid; gap: 14px; } #yours[hidden] { display: none; }

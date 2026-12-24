@@ -9,6 +9,30 @@ const MODES = {
   Lesbian: { one: ['#d52d00', '#ef7627', '#ff9a56', '#ffffff'], two: ['#a30262', '#b55690', '#d162a4', '#ffffff'], hearts: VIOLET_FIRE },
   Trans: { one: ['#2596d1', '#5bcefa', '#a8e6fd', '#ffffff'], two: ['#e0708f', '#f5a9b8', '#fbd3dc', '#ffffff'], hearts: VIOLET_FIRE,
     flag: ['#5bcefa', '#f5a9b8', '#ffffff', '#f5a9b8', '#5bcefa'] },
+  Bi: { one: ['#d60270', '#f0348f', '#ff8cc0', '#ffffff'], two: ['#0038a8', '#2f63e6', '#86a8ff', '#f0f4ff'], hearts: VIOLET_FIRE,
+    flag: ['#d60270', '#d60270', '#9b4f96', '#0038a8', '#0038a8'] },
+  Pan: { one: ['#ff218c', '#ff5fae', '#ffd800', '#fffbe0'], two: ['#1a86e0', '#21b1ff', '#8fdcff', '#ffffff'], hearts: VIOLET_FIRE,
+    flag: ['#ff218c', '#ffd800', '#21b1ff'] },
+  Nonbinary: { one: ['#e0b800', '#fcf434', '#fff9a0', '#ffffff'], two: ['#6a2fb0', '#9c59d1', '#cfa6f0', '#ffffff'], hearts: VIOLET_FIRE,
+    flag: ['#fcf434', '#ffffff', '#9c59d1', '#2c2c2c'] },
+  Genderfluid: { one: ['#ff3f7f', '#ff76a4', '#ffc2d6', '#ffffff'], two: ['#2f3cbe', '#c011d7', '#e27bf0', '#ffffff'], hearts: VIOLET_FIRE,
+    flag: ['#ff76a4', '#ffffff', '#c011d7', '#2c2c2c', '#2f3cbe'] },
+  Ace: { one: ['#800080', '#b03cc0', '#e0a0ec', '#ffffff'], two: ['#5a5a66', '#a3a3a3', '#d8d8de', '#ffffff'], hearts: VIOLET_FIRE,
+    flag: ['#2c2c2c', '#a3a3a3', '#ffffff', '#800080'] },
+  Aro: { one: ['#1f8a2e', '#3da542', '#a7d379', '#ffffff'], two: ['#5a5a66', '#a9a9a9', '#d8d8de', '#ffffff'], hearts: VIOLET_FIRE,
+    flag: ['#3da542', '#a7d379', '#ffffff', '#a9a9a9', '#2c2c2c'] },
+  Rainbow: { one: ['#e40303', '#ff8c00', '#ffed00', '#fffde0'], two: ['#004dff', '#008026', '#6fe08a', '#f0fff4'], hearts: VIOLET_FIRE,
+    flag: ['#e40303', '#ff8c00', '#ffed00', '#008026', '#004dff', '#750787'] },
+  Ember: { one: ['#c41200', '#ff4d00', '#ffa51f', '#fff3d0'], two: ['#8f0a00', '#e02a00', '#ff7a1c', '#ffe3a8'], hearts: VIOLET_FIRE,
+    flag: ['#8f0a00', '#e02a00', '#ff7a1c', '#ffc34d', '#fff3d0'] },
+  Foxfire: { one: ['#0050c8', '#1493ff', '#6fd6ff', '#f2fdff'], two: ['#007f8c', '#00c2c7', '#86f5e6', '#f2fffc'], hearts: VIOLET_FIRE,
+    flag: ['#0050c8', '#1493ff', '#6fd6ff', '#86f5e6', '#00c2c7'] },
+  Witchfire: { one: ['#0f8f2a', '#3fe04a', '#b4ff7a', '#fbffe8'], two: ['#5a12b0', '#9b35f0', '#d398ff', '#ffffff'], hearts: VIOLET_FIRE,
+    flag: ['#0f8f2a', '#3fe04a', '#b4ff7a', '#d398ff', '#9b35f0'] },
+  Moonlight: { one: ['#5a6fb0', '#9fb4e8', '#dbe6ff', '#ffffff'], two: ['#7a68a8', '#b8a6dc', '#e8deff', '#ffffff'], hearts: VIOLET_FIRE,
+    flag: ['#5a6fb0', '#9fb4e8', '#ffffff', '#b8a6dc', '#7a68a8'] },
+  Sakura: { one: ['#e0427a', '#ff86ab', '#ffc4d6', '#ffffff'], two: ['#b03a62', '#f2a0b4', '#ffdce4', '#ffffff'], hearts: VIOLET_FIRE,
+    flag: ['#b03a62', '#ff86ab', '#ffc4d6', '#ffdce4', '#ffffff'] },
 };
 const FIRES = { one: 'First fire', two: 'Second fire', hearts: 'Hearts’ fire' };
 const PERIOD = 60 / 72, START = 0.1, TOP = 0.86, TAU = Math.PI * 2;
@@ -128,12 +152,16 @@ export async function createScene({ calm }) {
     const dx = mouse.on ? h.x - mouse.x : 0, dy = mouse.on ? h.y - mouse.y : 0, r = h.size / 2, push = 260 + h.size * 1.6;
     h.vx += clamp(dx / r, -1, 1) * push; h.vy += (clamp(dy / r, -1, 1) - 0.6) * push;
     h.turnV += (clamp(dx / r, -1, 1) || Math.random() - 0.5) * 4.5; h.swellV += 2.6;
-    if (h.main) boom(h.x, h.y, 26, 0.55);
+    if (h.main) {
+      // The great heart feeds the fire below it.
+      for (const at of [0.2, 0.5, 0.8]) stoke(W * at, H * 0.97, 0.025);
+      boom(h.x, h.y, 26, 0.55);
+    }
     if (h.main && h.lit) for (const o of hearts) { if (o !== h) { const f = 900 / (1 + o.d / 220); o.vx += ((o.x - h.x) / o.d) * f; o.vy += ((o.y - h.y) / o.d) * f; } }
     if (h.lit) burst(h.x, h.y, h.size, 2, h.main ? 40 : 8);
   }
-  function stoke(x, y) {
-    target = Math.min(TOP, target + 0.075);
+  function stoke(x, y, more = 0.075) {
+    target = Math.min(TOP, target + more);
     boom(x, y, 30, 0.3);
     blasts.push({ x, y, t: 0, side: Math.random() < 0.5 });
     burst(x, y, 90, Math.random() < 0.5 ? 0 : 1, 26);
@@ -162,7 +190,10 @@ export async function createScene({ calm }) {
     for (const h of hearts) {
       h.pop = clamp((age - 0.2 - h.d / 1500) / 0.7); h.pop = h.pop < 1 ? 1 - (1 - h.pop) ** 3 * Math.cos(h.pop * 6) : 1;
       // A heart catches only after flames have really been on it for a moment, and cools if they leave.
-      if (!h.lit) { h.warm = Math.max(0, h.warm + (h.touched > 0.12 ? (h.touched - 0.12) * 2.6 : -0.35) * dt); if (h.warm > 1) ignite(h); }
+      if (!h.lit) { h.warm = Math.max(0, h.warm + (h.touched > 0.12 ? (h.touched - 0.12) * 2.6 : -0.35) * dt);
+        // The cursor is on fire too: about a second on a small heart, two on the great one.
+        if (mouse.on && Math.hypot(h.x - mouse.x, h.y - mouse.y) < h.size * 0.5) h.warm += dt * (h.main ? 0.9 : 1.4);
+        if (h.warm > 1) ignite(h); }
       h.fireV += (((h.lit ? 1 : 0) - h.fire) * 60 - h.fireV * 12) * dt; h.fire = clamp(h.fire + h.fireV * dt, 0, 1.3);
       h.vx += (-h.ox * 120 - h.vx * 7) * dt; h.vy += (-h.oy * 120 - h.vy * 7) * dt;
       h.ox += h.vx * dt; h.oy += h.vy * dt;
@@ -299,11 +330,12 @@ export async function createScene({ calm }) {
 
   /* ---------- Color panel ---------- */
   const panel = $('panel'), dye = $('dye');
-  panel.innerHTML = `<fieldset><legend>Colors</legend><div class="modes">${[...Object.keys(MODES), 'Yours'].map((n) => `<label><input type="radio" name="mode" value="${n}"><span>${n}</span></label>`).join('')}</div></fieldset>
+  panel.innerHTML = `<fieldset><legend>Colors</legend><div class="modes">${[...Object.keys(MODES), 'Yours'].map((n) => `<label><input type="radio" name="mode" value="${n}"><span><i></i>${n}</span></label>`).join('')}</div></fieldset>
     <div id="yours">${Object.entries(FIRES).map(([k, label]) => `<fieldset data-key="${k}"><legend>${label}</legend><div class="bands">${['edge', 'outer flame', 'inner flame', 'core'].map((n, i) => `<input type="color" data-band="${i}" aria-label="${label}, ${n}">`).join('')}</div></fieldset>`).join('')}</div>
     <button type="button" id="douse">Let it die down</button>`;
+  const stripes = (m) => { const f = m.flag ?? [...m.one, ...m.two.slice(0, 3).reverse()]; return `linear-gradient(${f.map((c, i) => `${c} ${(i / f.length) * 100}% ${((i + 1) / f.length) * 100}%`)})`; };
   const show = () => {
-    for (const el of panel.querySelectorAll('[name=mode]')) el.checked = el.value === look.mode;
+    for (const el of panel.querySelectorAll('[name=mode]')) { el.checked = el.value === look.mode; el.nextSibling.firstChild.style.background = stripes(MODES[el.value] ?? look.yours); }
     for (const f of panel.querySelectorAll('[data-key]')) f.querySelectorAll('input').forEach((el, i) => (el.value = look.yours[f.dataset.key][i]));
     $('yours').hidden = look.mode !== 'Yours';
   };
