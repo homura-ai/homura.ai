@@ -197,7 +197,7 @@ void main() {
   float a = pow(min(d / .9, 1.), 1.5);
   vec3 c = mix(vec3(.66, .34, 1.), vec3(.93, .6, 1.), u_lit) * (1. + .13 * u_beat);
   float ink = s.g * u_glyph;
-  o = vec4(mix(c * a, vec3(1., .985, 1.), ink), mix(a, 1., ink));
+  o = vec4(mix(c, vec3(1., .985, 1.), ink), 1.) * a; // the glyph shares the heart's opacity
 }`;
 export const EMBER_VS = `#version 300 es
 layout(location=0) in vec4 a_p; layout(location=1) in float a_k; uniform vec2 u_res; uniform float u_dpr; out vec2 k;
