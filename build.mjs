@@ -34,7 +34,7 @@ writeFileSync(dist + 'style.css', smooth(readFileSync(here + 'src/style.css', 'u
 const page = readFileSync(here + 'src/page.html', 'utf8');
 // app.js reads the same details from the page when it changes page without a reload.
 const pages = {
-  home: { path: '/', title: 'Homura', description: 'I am Homura. It is I, Earth’s foremost Axis-Aligned Arch-Wizard, the Witch of Absolution, the nascent arcane promulgatory master of combustive magic, the omnipotent wielder of the ultimate cosmic power: the power to alter time itself!' },
+  home: { path: '/', title: 'Homura', description: 'I am Homura. I am Earth’s foremost Axis-Aligned Arch-Wizard, the violaceous demonic Witch of Absolution, the nascent arcane promulgatory master of combustive magic, the omnipotent wielder of the ultimate cosmic power; scilicet, the power to alter time itself!' },
   enter: { path: '/enter', title: 'Homura 炎', description: 'The fire of Homura. Feed it, and see what catches.' },
 };
 const render = (view, preload = '') => Object.entries({ view, preload, ...pages[view], pages: JSON.stringify(pages) }).reduce((s, [k, v]) => s.replaceAll(`{{${k}}}`, v), page);
