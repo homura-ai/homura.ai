@@ -23,6 +23,14 @@ float soft(sampler2D t, vec2 uv) {
   return g0.y * (g0.x * textureLod(t, a, 0.).r + g1.x * textureLod(t, vec2(b.x, a.y), 0.).r) + g1.y * (g0.x * textureLod(t, vec2(a.x, b.y), 0.).r + g1.x * textureLod(t, b, 0.).r);
 }`;
 
+// Heat to light. Palettes run from the cool edge to the hot core, in linear colour.
+const RAMP = `vec3 ramp(vec3 c[4], float h) {
+  vec3 k = mix(c[0], c[1], sm(.2, .62, h));
+  k = mix(k, c[2], sm(.62, 1., h)); k = mix(k, c[3], sm(.98, 1.4, h));
+  float a = sm(.0, .5, h);
+  return k * (a * a * (.55 + .95 * h));
+}`;
+
 export const SCREEN_VS = `#version 300 es
 out vec2 v; void main() { v = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.; gl_Position = vec4(v * 2. - 1., 0., 1.); }`;
 // A rotated square in CSS pixels, y down. q runs 0..1 with y up.
@@ -53,18 +61,8 @@ void main() {
   o = vec4(heat * (1. - side), heat * side, 0., 0.);
 }`;
 export const EMIT = `${HEAD.replace('in vec2 v;', 'in vec2 v; in vec2 q;')}${NOISE}
-uniform sampler2D u_aura; uniform vec4 u_heat; uniform float u_time, u_seed, u_whole, u_licks;
+uniform vec4 u_heat; uniform float u_time, u_seed;
 void main() {
-  if (u_whole > .5) {
-    // A heart burns all over: separate licks across its width, each flaring and dying on its own, strongest up its
-    // sides and along the top. The mask is soft, so no outline gets printed into the smoke.
-    vec2 p = q * vec2(1., .5) * u_licks + u_seed * vec2(37., 11.);
-    p.x += 1.6 * (noise(vec2(q.y * 5. - u_time * 1.3, u_seed * 50.)) - .5);
-    float lick = noise(vec2(p.x, p.y - u_time * .34 * u_licks)) * .6 + noise(vec2(p.x * 2.3, p.y * 1.7 - u_time * .59 * u_licks)) * .4;
-    float swell = .55 + .9 * noise(vec2(p.x * .5, u_time * 1.4 + u_seed * 90.));
-    o = u_heat * sm(.12, .8, texture(u_aura, vec2(q.x, 1. - q.y)).r) * sm(.3, .72, lick) * swell * mix(.5, 1.15, sm(.25, .75, q.y));
-    return;
-  }
   // A soft, uneven ember bed.
   float r = length(q - .5) * 2., n = fbm(q * 3.1 + vec2(u_seed * 37., u_seed * 11. - u_time * 1.7));
   o = u_heat * exp(-r * r * 3.2) * sm(1., .7, r) * (.35 + 1.3 * n);
@@ -104,12 +102,8 @@ void main() {
   // Where the two fires meet they share their heat rather than adding it up.
   o.xy *= max(c.x + c.y, fresh.x + fresh.y) / max(o.x + o.y, 1e-4);
 }`;
-// Soft bumps where the hearts are, for the fire to flow around.
-export const BUMP = `${HEAD.replace('in vec2 v;', 'in vec2 v; in vec2 q;')}
-uniform float u_weight;
-void main() { float r = length(q - .5) * 2.; o = vec4(u_weight * exp(-r * r * 4.5)); }`;
 export const FORCE = `${HEAD}${NOISE}
-uniform sampler2D u_vel, u_heat, u_bumps; uniform float u_dt, u_aspect, u_time, u_wind, u_level; uniform vec2 u_px;
+uniform sampler2D u_vel, u_heat; uniform float u_dt, u_aspect, u_time, u_wind, u_level; uniform vec2 u_px;
 uniform vec4 u_hand; uniform vec4 u_blast; // xy, then velocity / xy, strength, radius
 float curl(vec2 p) {
   return texture(u_vel, p + vec2(u_px.x, 0.)).y - texture(u_vel, p - vec2(u_px.x, 0.)).y
@@ -123,14 +117,12 @@ void main() {
   u += u_dt * 4. * (g / (length(g) + 1e-4)).yx * vec2(1., -1.) * w;
   vec2 p = vec2(v.x * u_aspect, v.y);
   u.y += u_dt * hot * mix(1.7, 3.1, u_level);
-  u.y += u_dt * (h.z * .9 + h.w) * 1.6;
+  u.y += u_dt * (h.z * 2.3 + h.w) * 1.6;
   float k = mix(20., 8., u_level);
-  u += u_dt * hot * 11. * (vec2(noise(p * k + vec2(0., -u_time * 2.6)), noise(p * k + vec2(31., -u_time * 2.6))) - .5) * vec2(1.5, .7);
+  u += u_dt * (hot - .45 * min(h.z, hot)) * 11. * (vec2(noise(p * k + vec2(0., -u_time * 2.6)), noise(p * k + vec2(31., -u_time * 2.6))) - .5) * vec2(1.5, .7);
   // Small flames flicker on their own finer scale.
-  u += u_dt * (h.z + h.w) * 9. * (vec2(noise(p * 34. + vec2(7., -u_time * 4.)), noise(p * 34. + vec2(53., -u_time * 4.))) - .5) * vec2(1., .6);
-  // The big fire parts around the hearts, so they stand in it instead of behind it.
-  vec2 slope = vec2(texture(u_bumps, v + vec2(u_px.x * 2., 0.)).r - texture(u_bumps, v - vec2(u_px.x * 2., 0.)).r, texture(u_bumps, v + vec2(0., u_px.y * 2.)).r - texture(u_bumps, v - vec2(0., u_px.y * 2.)).r);
-  u -= u_dt * min(h.x + h.y, 1.) * slope * vec2(95., 40.);
+  u += u_dt * (h.z + h.w) * 7. * (vec2(noise(p * 34. + vec2(7., -u_time * 4.)), noise(p * 34. + vec2(53., -u_time * 4.))) - .5) * vec2(1., .6);
+  u.x *= exp(-u_dt * 3.5 * min(h.z, 1.));
   u.x += u_dt * u_wind * hot;
   vec2 d = p - u_hand.xy; u = mix(u, u_hand.zw, exp(-dot(d, d) * 900.) * min(1., length(u_hand.zw) * 1.5) * .5);
   d = p - u_blast.xy; float r = length(d) + 1e-3;
@@ -172,12 +164,7 @@ void main() {
 // Heat to light. Palettes run from the cool edge to the hot core, in linear colour.
 export const GLOW = `${HEAD}${NOISE}
 uniform sampler2D u_heat, u_vel; uniform vec3 u_one[4], u_two[4], u_vio[4], u_vio2[4]; uniform vec2 u_hand; uniform float u_aspect, u_time, u_level, u_gradual;
-vec3 ramp(vec3 c[4], float h) {
-  vec3 k = mix(c[0], c[1], sm(.2, .62, h));
-  k = mix(k, c[2], sm(.62, 1., h)); k = mix(k, c[3], sm(.98, 1.4, h));
-  float a = sm(.0, .5, h);
-  return k * (a * a * (.55 + .95 * h));
-}
+${RAMP}
 void main() {
   vec4 h = texture(u_heat, v); vec2 u = texture(u_vel, v).xy;
   // Thin bright sheets inside the flames, leaning with the flow and rising with it.
@@ -217,8 +204,8 @@ void main() {
 // A heart is one shape. Its opacity is highest in the middle and falls smoothly to nothing. The cursor's heart is
 // the same shape and fade, wearing the fire's colours.
 export const HEART_ROOM = 2; // the quad is this much wider than the heart, to hold the fade
-export const HEART_FS = `${HEAD.replace('in vec2 v;', 'in vec2 v; in vec2 q;')}${NOISE}${TONE}${SOFT}
-uniform sampler2D u_shape, u_aura, u_glow; uniform vec3 u_dye[7]; uniform int u_n; uniform float u_glyph, u_lit, u_beat, u_solid, u_gradual, u_weave, u_time;
+export const HEART_FS = `${HEAD.replace('in vec2 v;', 'in vec2 v; in vec2 q;')}${NOISE}${TONE}${SOFT}${RAMP}
+uniform sampler2D u_shape, u_aura; uniform vec3 u_dye[7]; uniform int u_n; uniform float u_glyph, u_lit, u_beat, u_solid, u_gradual, u_time, u_seed, u_fine; uniform vec3 u_vio[4], u_vio2[4];
 void main() {
   vec2 e = (q - .5) * ${HEART_ROOM.toFixed(2)} + .5, t = vec2(e.x, 1. - e.y);
   vec4 s = texture(u_shape, t);
@@ -236,6 +223,20 @@ void main() {
     o = vec4(pow(dye, vec3(1. / 2.2)), 1.) * a; return;
   }
   vec3 c = mix(vec3(.76, .43, 1.), vec3(1., .54, 1.), u_lit); c = min(c * (1. + .13 * u_beat), 1.);
+  // A lit heart has flames inside it. They rise and tear like real ones, and die out well before its edge.
+  if (u_lit > .001) {
+    float up = (e.y - .1) / .74, T = u_time * (1.25 + .3 * u_seed), id = u_seed * 71.;
+    vec2 w = (e - .5) * u_fine;
+    w.x += (noise(vec2(w.x * 2.2 + id, w.y * 2. - T * 1.3)) - .5) * .5 * up + (noise(vec2(w.x * 5. + id, w.y * 4.4 - T * 2.6)) - .5) * .16;
+    float body = noise(vec2(w.x * 5.2 + id, w.y * 2.1 - T * 1.55)) * .62 + noise(vec2(w.x * 11. - id, w.y * 4.6 - T * 2.9)) * .38;
+    float mid2 = (e.x - .5) / .3, heat = body * 1.9 - .02 - up * .62 - .22 * mid2 * mid2;
+    float room = a * a * 1.12 * u_lit, side = noise(vec2(w.x * 4. + id, w.y * 2. - T));
+    heat = .5 * (heat + sqrt(heat * heat + .02)); heat = 1.05 * tanh(heat) * room; // soft at both ends
+    vec3 flame = tone(mix(ramp(u_vio, heat), ramp(u_vio2, heat), side) * 1.1);
+    c = mix(c, vec3(.7, .22, .92), room * .7); // the light between the flames deepens, so they stand out
+    c = 1. - (1. - c) * (1. - flame);
+  }
+
   // The glyph is the same light, only paler: soft-edged like the heart, and melting into it as it thins outwards.
   float ink = s.g;
   // The glyph thins outwards more steeply than the heart, down to half of itself at the stroke tips.
@@ -243,9 +244,6 @@ void main() {
   float melt = .5 + .5 / (1. + exp((dot(hub, hub) - .023) / .0036));
   vec3 pale = mix(c, vec3(1., .985, 1.), .94);
   c = mix(c, pale, (1. - (1. - ink) * exp(-s.b * 1.1)) * melt * u_glyph);
-  // Some licks of fire pass over the heart and others behind it, so both sit at the same depth.
-  float over = u_weave * sm(.3, .7, noise(v * vec2(26., 11.) + vec2(0., -u_time * 1.1))) * (1. - .7 * ink * u_glyph);
-  c = 1. - (1. - c) * (1. - over * tone(texture(u_glow, v).rgb));
   o = vec4(c * a, a);
 }`;
 export const EMBER_VS = `#version 300 es

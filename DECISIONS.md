@@ -13,4 +13,4 @@
 - Fonts: Eagle Lake for the title, Cormorant Upright 700 for everything else, Yuji Boku for 炎. Change them in `src/style.css`.
 - Everything that fades or moves follows curves that are continuous in every derivative. Exceptions: stripe mode, letter shapes, and the fluid simulation's own forces.
 - The 炎 fades from its middle more steeply than the heart, to 50% at the stroke tips. Its size and position are in `glyph` (`src/heartform.js`). Change the fade: `melt` in `HEART_FS` (`src/shaders.js`), then rerun `tools/bake-heart.mjs`.
-- The hearts stand in the fire: it parts around them (`BUMP`, `FORCE`) and some licks pass over them (`weave`). Undo: `weave: 0` in `render` and the `slope` lines in `FORCE`.
+- The hearts are light, not objects: fire passes straight through them and they add to it (`ONE_MINUS_SRC_COLOR` in `render`). Lit hearts have flames inside them that die out before the edge (`HEART_FS`).
