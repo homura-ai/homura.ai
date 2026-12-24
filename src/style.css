@@ -60,7 +60,15 @@ body[data-view=home]:not([data-moving]) #enter, body[data-view=enter]:not([data-
 .modes label:hover span { background: #34134a; }
 .modes input:checked + span { background: var(--lilac); color: #1d0640; }
 .modes input:focus-visible + span { outline: 3px solid #ffd2a8; }
-#yours { display: grid; gap: 14px; } #yours[hidden] { display: none; }
+#panel [data-key][hidden] { display: none; }
+.modes label:last-child { grid-column: 1 / -1; }
+.tabs { display: flex; gap: 4px; padding: 4px; background: #000; border-radius: 12px; }
+.tabs label { flex: 1; position: relative; cursor: pointer; }
+.tabs input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.tabs span { display: block; padding: 8px 4px; text-align: center; font-size: .92rem; border-radius: 9px; transition: background .2s, color .2s; }
+.tabs label:hover span { background: #34134a; }
+.tabs input:checked + span { background: var(--lilac); color: #1d0640; }
+.tabs input:focus-visible + span { outline: 3px solid #ffd2a8; }
 #panel button { font: inherit; font-size: .9rem; color: var(--lilac); background: #34134a; border: 0; border-radius: 9px; padding: 8px 11px; cursor: pointer; transition: background .2s; }
 #panel button:hover { background: #56217a; }
 .bands { display: flex; border-radius: 10px; overflow: hidden; }
@@ -68,8 +76,11 @@ body[data-view=home]:not([data-moving]) #enter, body[data-view=enter]:not([data-
 .bands input::-webkit-color-swatch-wrapper { padding: 0; } .bands input::-webkit-color-swatch { border: 0; border-radius: 0; } .bands input::-moz-color-swatch { border: 0; border-radius: 0; }
 .bands input:focus-visible { outline-offset: -4px; }
 
+.see { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.see input { width: 20px; height: 20px; accent-color: #a45cff; }
+
 /* Toast */
-#toast { position: fixed; z-index: 6; left: 50%; top: 22px; max-width: calc(100vw - 32px); width: max-content; padding: 13px 20px; border-radius: 14px; background: var(--lilac); color: #1d0640; font-size: 1.1rem; text-align: center; pointer-events: none; visibility: hidden; transform: translate(-50%, -160%) rotate(-4deg); transition: transform .5s cubic-bezier(.34, 1.56, .64, 1), visibility 0s .5s; }
+#toast { position: fixed; z-index: 6; left: 50%; top: 22px; max-width: calc(100vw - 32px); width: max-content; padding: 13px 20px; border-radius: 18px; background: #160720; color: var(--lilac); font-size: 1.1rem; text-align: center; pointer-events: none; visibility: hidden; transform: translate(-50%, -160%) rotate(-4deg); transition: transform .5s cubic-bezier(.34, 1.56, .64, 1), visibility 0s .5s; }
 #toast.on { visibility: visible; transform: translate(-50%, 0); transition-delay: 0s; }
 @media (max-width: 600px) { #toast { top: 72px; } #toast:not(.on) { transform: translate(-50%, -300%) rotate(-4deg); } }
 @media (prefers-reduced-motion: reduce) { #gate img, .nogl .heart { animation: none; } #toast, #panel { transition: none; } }

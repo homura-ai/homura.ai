@@ -3,38 +3,40 @@ import * as S from './shaders.js';
 import { program, target as surface } from './gl.js';
 import { heartTextures } from './heartform.js';
 
-// Two fires burn together, from the cool edge to the hot core. In Lesbian mode they are the two halves of the seven-stripe flag.
-const VIOLET_FIRE = ['#4a0ee0', '#7a2bff', '#b57bff', '#f3e6ff'];
-const MODES = {
-  Lesbian: { one: ['#d52d00', '#ef7627', '#ff9a56', '#ffffff'], two: ['#a30262', '#b55690', '#d162a4', '#ffffff'], hearts: VIOLET_FIRE },
-  Trans: { one: ['#2596d1', '#5bcefa', '#a8e6fd', '#ffffff'], two: ['#e0708f', '#f5a9b8', '#fbd3dc', '#ffffff'], hearts: VIOLET_FIRE,
+// Each palette has two flames, from the cool edge to the hot core: the first and second fire use one each, and
+// the hearts burn with both. In Lesbian they are the two halves of the seven-stripe flag.
+const PALETTES = {
+  Lesbian: { one: ['#d52d00', '#ef7627', '#ff9a56', '#ffffff'], two: ['#a30262', '#b55690', '#d162a4', '#ffffff'] },
+  Trans: { one: ['#2596d1', '#5bcefa', '#a8e6fd', '#ffffff'], two: ['#e0708f', '#f5a9b8', '#fbd3dc', '#ffffff'],
     flag: ['#5bcefa', '#f5a9b8', '#ffffff', '#f5a9b8', '#5bcefa'] },
-  Bi: { one: ['#d60270', '#f0348f', '#ff8cc0', '#ffffff'], two: ['#0038a8', '#2f63e6', '#86a8ff', '#f0f4ff'], hearts: VIOLET_FIRE,
+  Bi: { one: ['#d60270', '#f0348f', '#ff8cc0', '#ffffff'], two: ['#0038a8', '#2f63e6', '#86a8ff', '#f0f4ff'],
     flag: ['#d60270', '#d60270', '#9b4f96', '#0038a8', '#0038a8'] },
-  Pan: { one: ['#ff218c', '#ff5fae', '#ffd800', '#fffbe0'], two: ['#1a86e0', '#21b1ff', '#8fdcff', '#ffffff'], hearts: VIOLET_FIRE,
+  Pan: { one: ['#ff218c', '#ff5fae', '#ffd800', '#fffbe0'], two: ['#1a86e0', '#21b1ff', '#8fdcff', '#ffffff'],
     flag: ['#ff218c', '#ffd800', '#21b1ff'] },
-  Nonbinary: { one: ['#e0b800', '#fcf434', '#fff9a0', '#ffffff'], two: ['#6a2fb0', '#9c59d1', '#cfa6f0', '#ffffff'], hearts: VIOLET_FIRE,
+  Nonbinary: { one: ['#e0b800', '#fcf434', '#fff9a0', '#ffffff'], two: ['#6a2fb0', '#9c59d1', '#cfa6f0', '#ffffff'],
     flag: ['#fcf434', '#ffffff', '#9c59d1', '#2c2c2c'] },
-  Genderfluid: { one: ['#ff3f7f', '#ff76a4', '#ffc2d6', '#ffffff'], two: ['#2f3cbe', '#c011d7', '#e27bf0', '#ffffff'], hearts: VIOLET_FIRE,
+  Genderfluid: { one: ['#ff3f7f', '#ff76a4', '#ffc2d6', '#ffffff'], two: ['#2f3cbe', '#c011d7', '#e27bf0', '#ffffff'],
     flag: ['#ff76a4', '#ffffff', '#c011d7', '#2c2c2c', '#2f3cbe'] },
-  Ace: { one: ['#800080', '#b03cc0', '#e0a0ec', '#ffffff'], two: ['#5a5a66', '#a3a3a3', '#d8d8de', '#ffffff'], hearts: VIOLET_FIRE,
+  Ace: { one: ['#800080', '#b03cc0', '#e0a0ec', '#ffffff'], two: ['#5a5a66', '#a3a3a3', '#d8d8de', '#ffffff'],
     flag: ['#2c2c2c', '#a3a3a3', '#ffffff', '#800080'] },
-  Aro: { one: ['#1f8a2e', '#3da542', '#a7d379', '#ffffff'], two: ['#5a5a66', '#a9a9a9', '#d8d8de', '#ffffff'], hearts: VIOLET_FIRE,
+  Aro: { one: ['#1f8a2e', '#3da542', '#a7d379', '#ffffff'], two: ['#5a5a66', '#a9a9a9', '#d8d8de', '#ffffff'],
     flag: ['#3da542', '#a7d379', '#ffffff', '#a9a9a9', '#2c2c2c'] },
-  Rainbow: { one: ['#e40303', '#ff8c00', '#ffed00', '#fffde0'], two: ['#004dff', '#008026', '#6fe08a', '#f0fff4'], hearts: VIOLET_FIRE,
+  Rainbow: { one: ['#e40303', '#ff8c00', '#ffed00', '#fffde0'], two: ['#004dff', '#008026', '#6fe08a', '#f0fff4'],
     flag: ['#e40303', '#ff8c00', '#ffed00', '#008026', '#004dff', '#750787'] },
-  Ember: { one: ['#c41200', '#ff4d00', '#ffa51f', '#fff3d0'], two: ['#8f0a00', '#e02a00', '#ff7a1c', '#ffe3a8'], hearts: VIOLET_FIRE,
+  Ember: { one: ['#c41200', '#ff4d00', '#ffa51f', '#fff3d0'], two: ['#8f0a00', '#e02a00', '#ff7a1c', '#ffe3a8'],
     flag: ['#8f0a00', '#e02a00', '#ff7a1c', '#ffc34d', '#fff3d0'] },
-  Foxfire: { one: ['#0050c8', '#1493ff', '#6fd6ff', '#f2fdff'], two: ['#007f8c', '#00c2c7', '#86f5e6', '#f2fffc'], hearts: VIOLET_FIRE,
+  Foxfire: { one: ['#0050c8', '#1493ff', '#6fd6ff', '#f2fdff'], two: ['#007f8c', '#00c2c7', '#86f5e6', '#f2fffc'],
     flag: ['#0050c8', '#1493ff', '#6fd6ff', '#86f5e6', '#00c2c7'] },
-  Witchfire: { one: ['#0f8f2a', '#3fe04a', '#b4ff7a', '#fbffe8'], two: ['#5a12b0', '#9b35f0', '#d398ff', '#ffffff'], hearts: VIOLET_FIRE,
+  Witchfire: { one: ['#0f8f2a', '#3fe04a', '#b4ff7a', '#fbffe8'], two: ['#5a12b0', '#9b35f0', '#d398ff', '#ffffff'],
     flag: ['#0f8f2a', '#3fe04a', '#b4ff7a', '#d398ff', '#9b35f0'] },
-  Moonlight: { one: ['#5a6fb0', '#9fb4e8', '#dbe6ff', '#ffffff'], two: ['#7a68a8', '#b8a6dc', '#e8deff', '#ffffff'], hearts: VIOLET_FIRE,
+  Moonlight: { one: ['#5a6fb0', '#9fb4e8', '#dbe6ff', '#ffffff'], two: ['#7a68a8', '#b8a6dc', '#e8deff', '#ffffff'],
     flag: ['#5a6fb0', '#9fb4e8', '#ffffff', '#b8a6dc', '#7a68a8'] },
-  Sakura: { one: ['#e0427a', '#ff86ab', '#ffc4d6', '#ffffff'], two: ['#b03a62', '#f2a0b4', '#ffdce4', '#ffffff'], hearts: VIOLET_FIRE,
+  Sakura: { one: ['#e0427a', '#ff86ab', '#ffc4d6', '#ffffff'], two: ['#b03a62', '#f2a0b4', '#ffdce4', '#ffffff'],
     flag: ['#b03a62', '#ff86ab', '#ffc4d6', '#ffdce4', '#ffffff'] },
+  Violet: { one: ['#4a0ee0', '#7a2bff', '#b57bff', '#f3e6ff'], two: ['#5a14d8', '#8f43f5', '#c79bff', '#f3e6ff'],
+    flag: ['#4a0ee0', '#7a2bff', '#b57bff', '#c79bff', '#f3e6ff'] },
 };
-const FIRES = { one: 'First fire', two: 'Second fire', hearts: 'Hearts’ fire' };
+const FIRES = { one: 'First', two: 'Second', hearts: 'Hearts' };
 const PERIOD = 60 / 72, START = 0.1, TOP = 0.86, TAU = Math.PI * 2;
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const mix = (a, b, t) => a + (b - a) * t;
@@ -58,20 +60,27 @@ export async function createScene({ calm }) {
   await document.fonts.load('48px Boku', '炎').catch(() => {});
 
   /* ---------- Saved colors ---------- */
-  const look = { mode: 'Lesbian', yours: structuredClone(MODES.Lesbian) };
+  // pick: which palette each fire uses. custom: the visitor's own four colors for each.
+  const look = { gradual: true, pick: { one: 'Lesbian', two: 'Lesbian', hearts: 'Violet' }, custom: { one: [...PALETTES.Lesbian.one], two: [...PALETTES.Lesbian.two], hearts: [...PALETTES.Violet.one] } };
   try {
     const old = JSON.parse(localStorage.getItem('homura-fire'));
     const ok = (p) => Array.isArray(p) && p.length === 4 && p.every((c) => /^#[0-9a-f]{6}$/i.test(c));
-    for (const k in FIRES) if (ok(old?.yours?.[k])) look.yours[k] = old.yours[k];
-    if (MODES[old?.mode] || old?.mode === 'Yours') look.mode = old.mode;
+    look.gradual = old?.gradual ?? true;
+    for (const k in FIRES) {
+      if (ok(old?.custom?.[k])) look.custom[k] = old.custom[k];
+      if (Object.hasOwn(PALETTES, old?.pick?.[k]) || old?.pick?.[k] === 'Custom') look.pick[k] = old.pick[k];
+    }
   } catch {}
+  // The two flames a palette gives to one of the fires. First and second take one side; hearts take both.
+  const flames = (k, name) => (name === 'Custom' ? [look.custom[k], look.custom[k]] : k === 'hearts' ? [PALETTES[name].one, PALETTES[name].two] : [PALETTES[name][k], PALETTES[name][k]]);
+  const join = (one, two) => [...one, ...two.slice(0, 3).reverse()];
   const colors = {};
   let flag, ink;
   const tint = () => {
-    const m = MODES[look.mode] ?? look.yours;
-    for (const k in FIRES) colors[k] = m[k].flatMap(rgb);
-    ink = [...rgb(m.one[2]), ...rgb(m.two[2]), ...rgb(m.hearts[2])];
-    flag = m.flag ?? [...m.one, ...m.two.slice(0, 3).reverse()];
+    const [one] = flames('one', look.pick.one), [two] = flames('two', look.pick.two), hearts = flames('hearts', look.pick.hearts);
+    Object.assign(colors, { one: one.flatMap(rgb), two: two.flatMap(rgb), vio: hearts[0].flatMap(rgb), vio2: hearts[1].flatMap(rgb) });
+    ink = [one, two, hearts[0]].flatMap((c) => rgb(c[2]));
+    flag = (look.pick.one === look.pick.two && PALETTES[look.pick.one]?.flag) || join(one, two);
   };
   const save = () => { tint(); try { localStorage.setItem('homura-fire', JSON.stringify(look)); } catch {} };
   tint();
@@ -231,19 +240,19 @@ export async function createScene({ calm }) {
   const run = (prog, t, values) => { into(t); prog.set(values); gl.drawArrays(gl.TRIANGLES, 0, 3); };
   const quad = (prog, values) => { prog.set(values); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
   const clear = (t) => { into(t); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); };
-  const cursorSize = () => clamp(Math.min(W, H) * 0.056, 38, 52) * mouse.glow;
+  const cursorSize = () => clamp(Math.min(W, H) * 0.068, 46, 62) * mouse.glow;
 
   function simulate(dt) {
     const res = [W, H], aspect = W / H, L = clamp(level), hand = cursorSize();
     gl.bindVertexArray(flat); gl.disable(gl.BLEND);
     // Where the heat comes from.
-    run(P.bed, T.emit, { time, aspect, level: L, power: clamp(level / 0.06) });
+    run(P.bed, T.emit, { time, aspect, gradual: +look.gradual, level: L, power: clamp(level / 0.06) });
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
     for (const h of hearts) if (h.fire > 0.03) {
       const s = h.size * h.pulse, [x, y] = spotOf(h);
       quad(P.emit, { time, seed: h.seed, res, box: [x, y - s * 0.1, s * 1.05, s * 0.8], turn: h.turn, heat: [0, 0, h.fire * (2 + h.kick * 0.6), 0] });
     }
-    if (hand > 3) quad(P.emit, { time, seed: 0.37, res, box: [mouse.x, mouse.y - hand * 0.1, hand * 1.5, hand * 1.3], turn: 0, heat: [0, 0, 0, 2.2] });
+    if (hand > 3) quad(P.emit, { time, seed: 0.37, res, box: [mouse.x, mouse.y - hand * 0.5, hand * 1.05, hand * 0.7], turn: 0, heat: [0, 0, 0, 2.2] });
     for (const b of blasts) { const s = 90 + b.t * 700, k = 1.9 * (1 - b.t / 0.28); quad(P.emit, { time, seed: b.x / W, res, box: [b.x, b.y, s, s], turn: 0, heat: [b.side ? k : 0, b.side ? 0 : k, 0, 0] }); }
     gl.disable(gl.BLEND);
 
@@ -282,7 +291,7 @@ export async function createScene({ calm }) {
   function render() {
     const res = [W, H], aspect = W / H, blur = T.blur;
     gl.bindVertexArray(flat); gl.disable(gl.BLEND);
-    run(P.glow, T.glow, { heat: T.heat[0], vel: T.vel[0], level: clamp(level), one: colors.one, two: colors.two, vio: colors.hearts, hand: [mouse.x / W, 1 - mouse.y / H], aspect, time });
+    run(P.glow, T.glow, { heat: T.heat[0], vel: T.vel[0], level: clamp(level), ...colors, gradual: +look.gradual, hand: [mouse.x / W, 1 - mouse.y / H], aspect, time });
     blur.forEach((b, i) => { const src = i ? blur[i - 1] : T.glow; run(P.shrink, b, { src, px: [src.px[0] * 1.5, src.px[1] * 1.5] }); });
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
     for (let i = blur.length - 1; i > 0; i--) run(P.grow, blur[i - 1], { src: blur[i], px: blur[i].px });
@@ -306,13 +315,13 @@ export async function createScene({ calm }) {
       // Between pages, the scene is cut to the burning hole and the great heart stays on top of both.
       const g = passing.box;
       gl.blendFuncSeparate(gl.ONE, gl.SRC_ALPHA, gl.ZERO, gl.SRC_ALPHA);
-      P.burn.set({ t: passing.t, closing: passing.dir < 0 ? 1 : 0, time, res, at: [g.x, H - g.y + g.size * 0.066], from: g.size * 0.6, to: Math.hypot(W, H) * 2.3 });
+      P.burn.set({ t: passing.t, time, res, at: [g.x, H - g.y + g.size * 0.066], from: g.size * 1.15, to: Math.hypot(W, H) * 2.3 });
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     }
     if (hearts[0]?.main) heart(hearts[0]);
     const cs = cursorSize();
-    if (cs > 3) quad(P.heart, { ...base, box: [mouse.x, mouse.y, cs * room, cs * room], solid: 1, turn: clamp(mouse.vx * 0.0003, -0.5, 0.5), dye: flag.flatMap(rgb), n: flag.length, glyph: 0, lit: 0, beat: 0 });
+    if (cs > 3) quad(P.heart, { ...base, box: [mouse.x, mouse.y, cs * room, cs * room], solid: 1, gradual: +look.gradual, turn: clamp(mouse.vx * 0.0003, -0.5, 0.5), dye: flag.flatMap(rgb), n: flag.length, glyph: 0, lit: 0, beat: 0 });
   }
 
   let slow = 0;
@@ -322,7 +331,7 @@ export async function createScene({ calm }) {
     const dt = clamp(gap, 0.002, 1 / 30) * (calm.matches ? 0.35 : 1);
     if (passing) {
       passing.at ??= now;
-      const k = Math.min(1, (now - passing.at) / (passing.dir > 0 ? 1300 : 2000));
+      const k = Math.min(1, (now - passing.at) / 1800);
       passing.t = passing.dir > 0 ? k : 1 - k;
       if (k === 1) { const { done } = passing; if (passing.dir > 0) passing = null; done(); if (!running) return; }
     }
@@ -357,14 +366,30 @@ export async function createScene({ calm }) {
 
   /* ---------- Color panel ---------- */
   const panel = $('panel'), dye = $('dye');
-  panel.innerHTML = `<fieldset><legend>Colors</legend><div class="modes">${[...Object.keys(MODES), 'Yours'].map((n) => `<label><input type="radio" name="mode" value="${n}"><span><i></i>${n}</span></label>`).join('')}</div></fieldset>
-    <div id="yours">${Object.entries(FIRES).map(([k, label]) => `<fieldset data-key="${k}"><legend>${label}</legend><div class="bands">${['edge', 'outer flame', 'inner flame', 'core'].map((n, i) => `<input type="color" data-band="${i}" aria-label="${label}, ${n}">`).join('')}</div></fieldset>`).join('')}</div>
-    <button type="button" id="douse">Let it die down</button>`;
-  const stripes = (m) => { const f = m.flag ?? [...m.one, ...m.two.slice(0, 3).reverse()]; return `linear-gradient(${f.map((c, i) => `${c} ${(i / f.length) * 100}% ${((i + 1) / f.length) * 100}%`)})`; };
+  const TABS = { both: 'Both', ...FIRES }, LONG = { one: 'First fire', two: 'Second fire', hearts: 'Hearts’ fire' };
+  let tab = 'both';
+  const radios = (name, items, body) => items.map(([v, label]) => `<label><input type="radio" name="${name}" value="${v}"><span>${body}${label}</span></label>`).join('');
+  panel.innerHTML = `<fieldset><legend>Colors</legend><div class="tabs">${radios('tab', Object.entries(TABS), '')}</div></fieldset>
+    <fieldset><legend class="sr">Palette</legend><div class="modes">${radios('mode', [...Object.keys(PALETTES), 'Custom'].map((n) => [n, n]), '<i></i>')}</div></fieldset>
+    ${Object.keys(FIRES).map((k) => `<fieldset data-key="${k}"><legend>${LONG[k]}</legend><div class="bands">${['edge', 'outer flame', 'inner flame', 'core'].map((n, i) => `<input type="color" data-band="${i}" aria-label="${LONG[k]}, ${n}">`).join('')}</div></fieldset>`).join('')}
+    <label class="see"><input type="checkbox" id="gradual"> Gradual colors</label><button type="button" id="douse">Let it die down</button>`;
+  const slots = () => (tab === 'both' ? ['one', 'two'] : [tab]);
+  const blend = (f) => `linear-gradient(90deg, ${look.gradual ? f : f.map((c, i) => `${c} ${(i / f.length) * 100}% ${((i + 1) / f.length) * 100}%`)})`;
+  // Swatches show exactly what the open tab would get from each palette.
+  const swatch = (name) => {
+    if (tab === 'one' || tab === 'two') return flames(tab, name)[0];
+    if (name === 'Custom') return tab === 'both' ? join(look.custom.one, look.custom.two) : look.custom.hearts;
+    return PALETTES[name].flag ?? join(PALETTES[name].one, PALETTES[name].two);
+  };
   const show = () => {
-    for (const el of panel.querySelectorAll('[name=mode]')) { el.checked = el.value === look.mode; el.nextSibling.firstChild.style.background = stripes(MODES[el.value] ?? look.yours); }
-    for (const f of panel.querySelectorAll('[data-key]')) f.querySelectorAll('input').forEach((el, i) => (el.value = look.yours[f.dataset.key][i]));
-    $('yours').hidden = look.mode !== 'Yours';
+    $('gradual').checked = look.gradual;
+    for (const el of panel.querySelectorAll('[name=tab]')) el.checked = el.value === tab;
+    for (const el of panel.querySelectorAll('[name=mode]')) { el.checked = slots().every((k) => look.pick[k] === el.value); el.nextSibling.firstChild.style.background = blend(swatch(el.value)); }
+    for (const f of panel.querySelectorAll('[data-key]')) {
+      const k = f.dataset.key;
+      f.hidden = !slots().includes(k) || look.pick[k] !== 'Custom';
+      f.querySelectorAll('input').forEach((el, i) => (el.value = look.custom[k][i]));
+    }
   };
   show();
   const open = (on) => { panel.hidden = !on; dye.setAttribute('aria-expanded', on); };
@@ -372,8 +397,10 @@ export async function createScene({ calm }) {
   panel.addEventListener('submit', (e) => e.preventDefault());
   panel.addEventListener('input', (e) => {
     const key = e.target.closest('[data-key]')?.dataset.key;
-    if (key) look.yours[key][e.target.dataset.band] = e.target.value;
-    else if (e.target.name === 'mode') look.mode = e.target.value;
+    if (key) look.custom[key][e.target.dataset.band] = e.target.value;
+    else if (e.target.id === 'gradual') look.gradual = e.target.checked;
+    else if (e.target.name === 'tab') tab = e.target.value;
+    else if (e.target.name === 'mode') for (const k of slots()) look.pick[k] = e.target.value;
     save(); show();
   });
   $('douse').addEventListener('click', douse);
