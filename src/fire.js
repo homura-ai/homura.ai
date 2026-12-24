@@ -376,7 +376,7 @@ export async function createScene({ calm }) {
     gl.disable(gl.BLEND);
     run(P.final, null, { glow: T.glow, bloom: blur[0], time });
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    const room = S.HEART_ROOM, base = { ...art, res, solid: 0, vio: colors.vio, rest: colors.rest, clear: 0.45 * (passing ? passing.t : 1) };
+    const room = S.HEART_ROOM, base = { ...art, res, solid: 0, vio: colors.vio, rest: colors.rest, clear: 0.12 * (passing ? passing.t : 1) };
     // Hearts are light, not objects: the fire behind shows through them.
     const heart = (h) => {
       const s = h.size * h.pulse * room, [x, y] = spotOf(h);
@@ -456,7 +456,11 @@ export async function createScene({ calm }) {
   /* ---------- Input ---------- */
   const track = (e) => {
     const ui = e.target.closest?.('.ui');
-    if (!ui && !calm.matches) for (const h of hearts) if (Math.hypot(h.x - e.clientX, h.y - e.clientY) < h.size * 0.75) brush(h, e.movementX || 0, e.movementY || 0);
+    const since = clamp((e.timeStamp - track.last) / 1000, 0.004, 0.05); track.last = e.timeStamp;
+    if (!ui && !calm.matches && e.type === 'pointermove') for (const h of hearts) {
+      const x = e.clientX - h.x - h.ox, y = e.clientY - h.y - h.oy;
+      brush(h, e.movementX || 0, e.movementY || 0, x, y, h.size, since);
+    }
     // Only a mouse becomes the burning heart. A finger just touches things.
     if (e.pointerType !== 'mouse') { mouse.on = false; return; }
     const arrived = !mouse.on;
@@ -464,6 +468,7 @@ export async function createScene({ calm }) {
     mouse.on = !ui && !(weak && place === 'home');
     if (running && !raf && mouse.on) { resize(); spin(); }
   };
+  track.last = 0;
   for (const t of ['pointermove', 'pointerdown', 'pointerup']) addEventListener(t, track, { passive: true });
   addEventListener('pointercancel', () => (mouse.on = false));
   document.documentElement.addEventListener('pointerleave', () => (mouse.on = false));

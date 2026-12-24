@@ -71,7 +71,13 @@ function sway(now) {
   frame = still ? 0 : requestAnimationFrame(sway);
 }
 const wake = () => { if (!frame && !calm.matches) { then = performance.now(); frame = requestAnimationFrame(sway); } };
-$('gate').addEventListener('pointermove', (e) => { if (calm.matches) return; brush(home, e.movementX || 0, e.movementY || 0); wake(); });
+let stroked = 0;
+$('home').addEventListener('pointermove', (e) => {
+  const since = Math.min(0.05, Math.max(0.004, (e.timeStamp - stroked) / 1000)), b = $('gate').getBoundingClientRect(); stroked = e.timeStamp;
+  if (calm.matches) return;
+  brush(home, e.movementX || 0, e.movementY || 0, e.clientX - b.x - b.width / 2 - home.ox, e.clientY - b.y - b.height / 2 - home.oy, b.width, since);
+  if (home.pushes.length) wake();
+});
 $('gate').addEventListener('pointerdown', (e) => { if (calm.matches) return; const b = $('gate').getBoundingClientRect(); knock(home, b.x + b.width / 2 - e.clientX, b.y + b.height / 2 - e.clientY, b.width); wake(); });
 
 calm.addEventListener('change', () => { Object.assign(home, loose()); art.style.transform = ''; });
