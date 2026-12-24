@@ -7,7 +7,7 @@
 - The home page text under the title is Homura's own. Change it in `src/page.html` and `build.mjs`.
 - A heart is one shape in one color whose opacity fades outwards; burning hearts are a brighter color. Change it: `HEART_FS` (`src/shaders.js`).
 - The picker sets the first fire, second fire and hearts' fire separately, from 15 palettes plus Custom; "Both" sets the first two together. The hearts themselves stay purple. Edit palettes in `PALETTES` (`src/fire.js`).
-- Hearts and the 炎 are 94% opaque at the middle and thin outwards, so fire shows through towards the edge. Change it: `.94` and the `exp` falloff in `HEART_FS` (`src/shaders.js`), then rerun `tools/bake-heart.mjs`.
+- Hearts and the 炎 are 95% opaque at the middle and thin outwards along one Gaussian falloff. Change it: `.95` and `exp` in `HEART_FS` (`src/shaders.js`), or the blur width `0.07` in `src/heartform.js`, then rerun `tools/bake-heart.mjs`.
 - Fire colors blend gradually by default; the picker's "Gradual colors" switch turns stripes back on, in the fire, the swatches and the cursor heart. Change the default: `gradual` in `look` (`src/fire.js`).
 - Text is sharp with a violet glow (`--halo` in `src/style.css`). Gradients and the transition's timing follow curves that are smooth in all derivatives (`smooth` in `build.mjs`, `glide` in `src/fire.js`).
 - Fonts: Eagle Lake for the title, Cormorant Upright 700 for everything else, Yuji Boku for 炎. Change them in `src/style.css`.

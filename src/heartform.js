@@ -32,11 +32,10 @@ export function heartTextures(gl) {
     gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     return t;
   };
-  // The heart as light: the shape blurred by three true Gaussians (narrow, middle, wide). Added together they
-  // fall off without a step anywhere, so no edge shows.
+  // The heart as light: its shape under one Gaussian blur.
   const A = 256, k = A / 108 / HEART_ROOM, solid = paint(A, (g) => { g.setTransform(k, 0, 0, k, A / 2, A / 2); g.translate(-50, -50); g.fill(new Path2D(HEART)); });
   const glow = new Float32Array(A * A * 4).fill(1);
-  [0.04, 0.085, 0.17].forEach((width, channel) => blur(solid, A, (width * A) / HEART_ROOM).forEach((x, i) => (glow[i * 4 + channel] = x)));
+  blur(solid, A, (0.07 * A) / HEART_ROOM).forEach((x, i) => (glow[i * 4] = x));
   return {
     aura: make(() => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, A, A, 0, gl.RGBA, gl.FLOAT, glow)),
     shape: make(() => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, S, S, 0, gl.RGBA, gl.UNSIGNED_BYTE, out)),

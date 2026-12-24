@@ -182,15 +182,22 @@ void main() {
 // A heart is one shape. Its opacity is highest in the middle and falls smoothly to nothing. The cursor's heart is
 // the same shape and fade, wearing the fire's colours.
 export const HEART_ROOM = 2; // the quad is this much wider than the heart, to hold the fade
-export const HEART_FS = `${HEAD.replace('in vec2 v;', 'in vec2 v; in vec2 q;')}${TONE}
+export const HEART_FS = `${HEAD.replace('in vec2 v;', 'in vec2 v; in vec2 q;')}${NOISE}${TONE}
 uniform sampler2D u_shape, u_aura; uniform vec3 u_dye[7]; uniform int u_n; uniform float u_glyph, u_lit, u_beat, u_solid, u_gradual;
+// Cubic B-spline sampling. Plain texture filtering joins straight segments; this has a continuous second derivative.
+float soft(sampler2D t, vec2 uv) {
+  vec2 n = vec2(textureSize(t, 0)), p = uv * n - .5, f = fract(p); p -= f;
+  vec2 w0 = (1. - f) * (1. - f) * (1. - f) / 6., w1 = (4. - 6. * f * f + 3. * f * f * f) / 6., w3 = f * f * f / 6., w2 = 1. - w0 - w1 - w3;
+  vec2 g0 = w0 + w1, g1 = w2 + w3, a = (p - .5 + w1 / g0) / n, b = (p + 1.5 + w3 / g1) / n;
+  return g0.y * (g0.x * textureLod(t, a, 0.).r + g1.x * textureLod(t, vec2(b.x, a.y), 0.).r) + g1.y * (g0.x * textureLod(t, vec2(a.x, b.y), 0.).r + g1.x * textureLod(t, b, 0.).r);
+}
 void main() {
   vec2 e = (q - .5) * ${HEART_ROOM.toFixed(2)} + .5, t = vec2(e.x, 1. - e.y);
   vec4 s = texture(u_shape, t);
-  vec3 blur = texture(u_aura, vec2(q.x, 1. - q.y)).rgb;
-  float d = dot(blur, vec3(.22, .33, .45));
+  // One Gaussian blur of the heart's shape, times a gentle Gaussian around its middle: a single even slope.
   vec2 mid = e - vec2(.5, .54);
-  float a = .94 * (1. - exp(-2.4 * d * d)) / .91 * exp(-dot(mid, mid) * 2.6); // .94 is the opacity at the middle
+  float a = .95 * soft(u_aura, vec2(q.x, 1. - q.y)) * exp(-1.3 * dot(mid, mid)); // .95 is the opacity at the middle
+  a *= 1. + (hash(gl_FragCoord.xy) - .5) * .012; // hides the 256 steps of the screen's own brightness
   if (u_solid > .5) {
     float f = clamp((t.y - .16) / mix(.6, .66, u_gradual), 0., 1.); // every stripe lands where the heart is solid enough to show it
     // Gradual: every colour spreads softly over its neighbours. Striped: each keeps to its own band.
@@ -200,7 +207,7 @@ void main() {
     dye /= sum;
     o = vec4(pow(dye, vec3(1. / 2.2)), 1.) * a; return;
   }
-  vec3 c = mix(vec3(.76, .43, 1.), vec3(1., .68, 1.), u_lit) * (1. + .13 * u_beat);
+  vec3 c = mix(vec3(.76, .43, 1.), vec3(1., .54, 1.), u_lit) * (1. + .13 * u_beat);
   // The glyph is the same light, only paler: soft-edged like the heart, and melting into it as it thins outwards.
   float ink = s.g;
   float fade = exp(-dot(mid, mid) * 9.);
@@ -238,5 +245,7 @@ void main() {
   // The edge is a glow like the hearts' own, and it is fully transparent at its smallest, which is still outside the heart.
   float light = ease(u_t / .16) * ease((1. - u_t) / .15), scene = ease(u_t / .16);
   float hole = 1. / (1. + exp(clamp(d / soft * 4., -40., 40.))), rim = exp(-d * d / (soft * soft * .5)), haze = exp(-d * d / (soft * soft * 7.));
-  o = vec4((vec3(.76, .43, 1.) * rim * .75 + vec3(.36, .12, .95) * haze * .55) * light, hole * scene);
+  vec3 ring = vec3(.76, .43, 1.) * rim * .75 + vec3(.36, .12, .95) * haze * .55;
+  ring = 1. - exp(-1.3 * ring) * (1. - .92 * rim * rim * rim); // a white core, joined so that it never clips flat
+  o = vec4(ring * light, hole * scene);
 }`;
