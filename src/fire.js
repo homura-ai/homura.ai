@@ -240,7 +240,7 @@ export async function createScene({ calm }) {
   const run = (prog, t, values) => { into(t); prog.set(values); gl.drawArrays(gl.TRIANGLES, 0, 3); };
   const quad = (prog, values) => { prog.set(values); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
   const clear = (t) => { into(t); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); };
-  const cursorSize = () => clamp(Math.min(W, H) * 0.056, 38, 52) * mouse.glow;
+  const cursorSize = () => clamp(Math.min(W, H) * 0.068, 46, 62) * mouse.glow;
 
   function simulate(dt) {
     const res = [W, H], aspect = W / H, L = clamp(level), hand = cursorSize();
@@ -315,7 +315,7 @@ export async function createScene({ calm }) {
       // Between pages, the scene is cut to the burning hole and the great heart stays on top of both.
       const g = passing.box;
       gl.blendFuncSeparate(gl.ONE, gl.SRC_ALPHA, gl.ZERO, gl.SRC_ALPHA);
-      P.burn.set({ t: passing.t, time, res, at: [g.x, H - g.y + g.size * 0.066], from: g.size * 1.15, to: Math.hypot(W, H) * 2.3 });
+      P.burn.set({ t: passing.t, time, res, at: [g.x, H - g.y + g.size * 0.066], from: g.size * 0.74, to: Math.hypot(W, H) * 2.3 });
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     }
@@ -331,8 +331,8 @@ export async function createScene({ calm }) {
     const dt = clamp(gap, 0.002, 1 / 30) * (calm.matches ? 0.35 : 1);
     if (passing) {
       passing.at ??= now;
-      const k = Math.min(1, (now - passing.at) / 1800);
-      passing.t = passing.dir > 0 ? k : 1 - k;
+      const k = Math.min(1, (now - passing.at) / 2300);
+      passing.t = (passing.dir > 0 ? k : 1 - k) ** 1.9; // slow near the heart, whichever way it goes
       if (k === 1) { const { done } = passing; if (passing.dir > 0) passing = null; done(); if (!running) return; }
     }
     update(dt);

@@ -192,15 +192,17 @@ void main() {
   vec2 mid = e - vec2(.5, .54);
   float a = .94 * pow(min(d / .9, 1.), 1.4) * exp(-dot(mid, mid) * 2.6); // .94 is the opacity at the middle
   if (u_solid > .5) {
-    float f = clamp((t.y - .08) / .84, 0., 1.);
-    float g = f * float(u_n - 1), h = f * float(u_n); int i = clamp(int(g), 0, u_n - 1), n = clamp(int(h), 0, u_n - 1);
-    vec3 dye = mix(mix(u_dye[n], u_dye[min(n + 1, u_n - 1)], smoothstep(.8, 1., fract(h))), mix(u_dye[i], u_dye[min(i + 1, u_n - 1)], fract(g)), u_gradual);
-    o = vec4(tone(dye * 1.5), 1.) * a; return;
+    float f = clamp((t.y - .16) / mix(.6, .66, u_gradual), 0., 1.); // every stripe lands where the heart is solid enough to show it
+    // Gradual: every colour spreads softly over its neighbours. Striped: each keeps to its own band.
+    float spread = mix(.08, .62, u_gradual), g = mix(floor(f * float(u_n) * .999), f * float(u_n - 1), u_gradual), sum = 0.;
+    vec3 dye = vec3(0.);
+    for (int i = 0; i < u_n; i++) { float k = (g - float(i)) / spread, w = exp(-.5 * k * k); dye += u_dye[i] * w; sum += w; }
+    dye /= sum;
+    o = vec4(pow(dye, vec3(1. / 2.2)), 1.) * a; return;
   }
   vec3 c = mix(vec3(.76, .43, 1.), vec3(1., .68, 1.), u_lit) * (1. + .13 * u_beat);
   // The glyph is the same light, only paler: soft-edged like the heart, and melting into it as it thins outwards.
-  float ink = s.g * .2;
-  for (int i = 0; i < 16; i++) { float w = float(i) * .7854; ink += texture(u_shape, t + vec2(cos(w), sin(w)) * (i < 8 ? .009 : .018)).g * (i < 8 ? .06 : .04); }
+  float ink = s.g;
   float fade = exp(-dot(mid, mid) * 9.);
   vec3 pale = mix(c, vec3(1.12, 1.04, 1.15), .9 * fade + .05);
   c = mix(c, pale, clamp(ink + s.b * .16, 0., 1.) * u_glyph);
@@ -232,7 +234,7 @@ void main() {
   float d = heart(px / size) * size, soft = size * .07;
   d += (fbm(px / (size * .28) + vec2(0., -u_time * .5)) - .5) * size * .1 * smoothstep(0., .35, u_t);
   // The edge is a glow like the hearts' own, and it is fully transparent at its smallest, which is still outside the heart.
-  float light = smoothstep(0., .6, u_t) * smoothstep(1., .85, u_t), scene = smoothstep(0., .4, u_t);
+  float light = smoothstep(0., .42, u_t) * smoothstep(1., .85, u_t), scene = smoothstep(0., .34, u_t);
   float hole = smoothstep(soft, -soft, d), rim = exp(-d * d / (soft * soft * .5)), haze = exp(-abs(d) / (soft * 2.2));
   o = vec4((vec3(.76, .43, 1.) * rim * .75 + vec3(.36, .12, .95) * haze * .55) * light, hole * scene);
 }`;
