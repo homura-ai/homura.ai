@@ -21,7 +21,10 @@
 - On short screens the home page scrolls and the heart shrinks a little.
 - After 15 seconds without a click the page hints at what to click; until a heart has made a full turn, a second hint about spinning takes turns with it. Change them: `hints` in `src/app.js`.
 - The ring between the pages turns with the heart (`turn` in `BURN`).
-- Clicking any heart draws the others towards it, and the clicked one dips inwards: `touch` in `src/fire.js` and `draw` in `src/motion.js`.
+- Clicking a heart, the fire or the dark makes a gravity well there for a moment: every heart falls towards it, the far ones hardest (`fall` in `src/motion.js`). A clicked heart also dips inwards (`draw`), and a held one slows down (`grip` in `settle`) or comes along (`grab`, `drag`).
 - Clicking the fire or any heart sets off the same burst, in that flame's color (`erupt` in `src/fire.js`). Only clicking the fire raises it (`stoke`). A cold heart can catch from its own burst.
-- Only the middle heart is tied. The others float free and push each other apart, which spreads them into a triangular tiling (`repel` in `src/motion.js`); `layout` in `src/fire.js` decides how many there are.
+- Only the middle heart is tied. The others float free and push each other apart, which spreads them into a triangular tiling (`repel` in `src/motion.js`). The buttons, and the hint while it shows, are bodies of negative mass that push them away as well (`body`); `layout` in `src/fire.js` decides how many there are.
 - The guide lists everything there is to do (`src/guide.js`).
+- The air in the fire's simulation carries the hearts: each one feels it where it is (`PROBE` in `src/shaders.js`, `WIND` in `src/fire.js`).
+- The fire sinks back to its first height by itself, most of the way in half a minute (`sink` in `update`). Burning hearts keep burning.
+- Holding empty space, or Enter on a heart, sends one heart on laps around the middle with the rest chasing it (`soar` in `src/fire.js`).

@@ -3,7 +3,7 @@ import * as S from './shaders.js';
 import { program, target as surface } from './gl.js';
 import { guide } from './guide.js';
 import { heartTextures } from './heartform.js';
-import { brush, clamp, draw, inherit, loose, repel, scatter, settle, shove, step } from './motion.js';
+import { body, brush, clamp, drag, draw, fall, grab, inherit, loose, release, repel, scatter, settle, step } from './motion.js';
 
 // Each palette has two flames, from the cool edge to the hot core: the first and second fire use one each, and
 // the hearts burn with both. In Lesbian they are the two halves of the seven-stripe flag.
@@ -39,7 +39,7 @@ const PALETTES = {
     flag: ['#7a18d8', '#b64dff', '#e88cff', '#f79cff', '#ffe8ff'] },
 };
 const FIRES = { one: 'First', two: 'Second', hearts: 'Hearts' };
-const BLAST = 0.65, PERIOD = 60 / 72, START = 0.1, TOP = 0.86, TAU = Math.PI * 2;
+const WIND = 0.12, BLAST = 0.65, PERIOD = 60 / 72, START = 0.1, TOP = 0.86, TAU = Math.PI * 2;
 const mix = (a, b, t) => a + (b - a) * t;
 // The page transition's clock. It leaves (or reaches) the heart with zero speed, acceleration and every higher
 // derivative; its other end is off screen.
@@ -158,7 +158,10 @@ export async function createScene({ calm }) {
   /* ---------- World ---------- */
   let W = 1, H = 1, dpr = 1, quality = 1, time = 0, last = 0, raf = 0, running = false;
   let level = 0, levelV = 0, target = 0, asked = 0, goal = 0, rises = [], wind = 0, windV = 0;
-  let freed = false, hearts = [], embers = [], blasts = [], blast = [0, 0, 0, 0.1];
+  let freed = false, hearts = [], embers = [], blasts = [], blast = [0, 0, 0, 0.1], wells = [];
+  // The size of the flames' patterns follows the fire's height slowly, and how far they have scrolled is added up frame by
+  // frame. Working it out from the clock instead would make them jump whenever the fire leaps.
+  let mood = START, scroll = 0, tear = 0;
   const mouse = { x: -999, y: -999, px: -999, py: -999, vx: 0, vy: 0, on: false, seen: 0, glow: 0 };
   const pageTime = () => performance.now() / 1000;
   let weak = false; // the browser draws the home page too slowly for a burning cursor there
@@ -186,23 +189,24 @@ export async function createScene({ calm }) {
   function layout() {
     const old = new Map(hearts.map((h) => [h.key, h]));
     // About as many on any screen, with the spacing nudged so that whole rows fill the height above the fire.
-    const roomy = 0.8 * Math.sqrt((2 * Math.max(W / 11, 98) * Math.max(H / 6.6, 92)) / Math.sin(TAU / 6)), rough = Math.min(roomy * 0.4, W * 0.15);
+    const roomy = 0.5 * Math.sqrt((2 * Math.max(W / 11, 98) * Math.max(H / 6.6, 92)) / Math.sin(TAU / 6)), rough = Math.min(roomy * 0.44, W * 0.15);
     const tall = Math.min(H / 2 - 62 - rough * 0.6, H * 0.4 - rough * 0.5);
     const big = clamp(Math.min(W, H) * 0.3, Math.min(150, H * 0.34), 290);
     let rows = Math.max(1, Math.ceil(tall / (roomy * Math.sin(TAU / 6)) - 0.05));
-    // Never more than feel() can sense, nor so close that the hearts around the great one would touch it.
-    while (rows > 1 && (tall / rows < 72 || (2 * rows + 1) * W * rows * Math.sin(TAU / 6) > tall * (S.PROBES - 6) || 2 * tall / rows < (big + rough) * 0.52)) rows--;
-    const dy = tall / rows, gap = dy / Math.sin(TAU / 6), dx = gap / 2;
-    const pip = Math.min(gap * 0.4, W * 0.15);
+    // Never more than feel() can sense, nor too close to touch.
+    while (rows > 1 && (tall / rows < 60 || (rows * (1 + H / 2 / tall) + 1) * W * rows * Math.sin(TAU / 6) > tall * (S.PROBES - 6))) rows--;
+    // A window too low for rows gets one line of hearts, or only the great one.
+    const dy = Math.max(tall / rows, 62, rows > 1 ? 0 : ((2 + H / 120) * W * Math.sin(TAU / 6)) / (S.PROBES - 6)), gap = dy / Math.sin(TAU / 6), dx = gap / 2;
+    const pip = Math.min(gap * 0.44, W * 0.15);
     const focused = hearts.find((h) => h.el === document.activeElement)?.key;
     pen.textContent = ''; hearts = [];
     const nx = Math.ceil(W / 2 / dx), ny = Math.ceil(H / 2 / dy);
     for (let j = -ny; j <= ny; j++) for (let i = -nx; i <= nx; i++) {
       if ((i + j) & 1) continue;
       const main = !i && !j, x = W / 2 + i * dx, y = H / 2 + j * dy, d = Math.hypot(i * dx, j * dy);
-      if (!main && (d < gap * 1.1 || x < pip * 0.62 || x > W - pip * 0.62 || Math.abs(j) > rows || y > H * 0.8)) continue; // the resting fire reaches up to there
+      if (!main && (d < gap * 1.1 || x < pip * 0.62 || x > W - pip * 0.62 || y < 62 || y > H - pip * 0.6)) continue;
       const key = `${i},${j}`, el = document.createElement('button'), size = main ? big : pip;
-      const h = { key, main, x, y, d, size, el, seed: rand(i * 17 + j * 5 + 3), born: time, lit: false, fire: 0, ...loose(), extra: 0, kick: 0, tapped: -9, burn: 0, warm: 0, touched: 0, resting: 0 };
+      const h = { key, main, x, y, d, size, el, seed: rand(i * 17 + j * 5 + 3), born: time, lit: false, fire: 0, ...loose(), extra: 0, kick: 0, tapped: -9, burn: 0, warm: 0, touched: 0, gustX: 0, gustY: 0, airX: 0, airY: 0, resting: 0 };
       const was = old.get(key);
       h.free = !main; h.atX = x; h.atY = y; h.dx = h.dy = 0; // free, its x and y move; its button was made at atX, atY
       if (was) {
@@ -213,11 +217,14 @@ export async function createScene({ calm }) {
       }
       el.type = 'button'; el.className = main ? 'heart great' : 'heart';
       el.style.cssText = `left:${x}px;top:${y}px;width:${size}px;height:${size}px`;
-      el.addEventListener('click', (e) => touch(h, e));
+      // It can be held, which slows it down, and dragged. Letting go after either isn't a click.
+      el.addEventListener('pointerdown', (e) => { el.setPointerCapture(e.pointerId); grab(h, e, h.free ? h : { x: h.ox, y: h.oy }); });
+      el.addEventListener('keydown', (e) => { if (e.repeat && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); takeOff(h.x, h.y, h, 0); } });
+      el.addEventListener('click', (e) => { if (calm.matches || !e.detail || !h.hold?.long(e)) touch(h, e); });
       pen.append(el); hearts.push(h); label(h);
     }
-    const ys = hearts.map((h) => h.atY), fresh = !old.size;
-    field = { W, H, gap, reach: Math.max(gap * 1.6, big * 0.5 + gap * 0.7), box: [0, Math.min(...ys) - gap / 2, W, Math.max(...ys) + gap / 2] };
+    const fresh = !old.size;
+    field = { W, H, gap, reach: Math.max(gap * 1.6, big * 0.5 + gap * 0.7), core: (big + pip) * 0.46, box: [0, W > 600 ? 0 : 112, W, H], words: [...room.querySelectorAll('#back, nav button')].map((el) => { const r = el.getBoundingClientRect(); return body(r.x + r.width / 2, r.y + r.height / 2, r.width / 2 - 12, r.height / 2 - 10, pip * 0.5 + 30); }), pip };
     if (fresh) { scatter(...free()); for (const h of hearts) h.d = Math.hypot(h.x - W / 2, h.y - H / 2); } // done before they are seen
     // Tab order runs from the great heart outwards.
     hearts.sort((a, b) => a.d - b.d).forEach((h) => pen.append(h.el));
@@ -225,8 +232,16 @@ export async function createScene({ calm }) {
   }
 
   let field = {};
+  // The hint at the top pushes hearts away while it shows.
+  const toast = $('toast'), hint = { shown: 0, body: null };
+  function heed(real) {
+    const on = toast.classList.contains('on');
+    if (on && hint.text !== toast.textContent) { hint.text = toast.textContent; hint.body = body(W / 2, toast.offsetTop + toast.offsetHeight / 2 - 24, toast.offsetWidth / 2 - 20, toast.offsetHeight / 2 + 4, field.pip * 0.5 + 40); } // set a little high, so hearts go below it
+    hint.shown = clamp(hint.shown + (on ? real : -real) / 0.8);
+    if (hint.body) hint.body.strength = step(hint.shown);
+  }
   // Everything repel() and scatter() need to know.
-  const free = () => [hearts.filter((h) => h.free), hearts.find((h) => h.main), field.reach, field.gap, field.box];
+  const free = () => [hearts.filter((h) => h.free), hearts.find((h) => h.main), field.reach, field.core, field.gap, field.pip, field.box, hint.shown ? [...field.words, hint.body] : field.words];
 
   function ignite(h) {
     h.lit = true; h.tapped = time; h.warm = 0;
@@ -237,9 +252,33 @@ export async function createScene({ calm }) {
   function touch(h, e) {
     h.tapped = time;
     if (!calm.matches) draw(h, e.detail ? h.x - e.clientX : 0, e.detail ? h.y - e.clientY : 0, h.size);
-    // Every other heart is drawn towards the one clicked, the nearest most.
-    if (!calm.matches) for (const o of hearts) if (o !== h) { const x = h.x - o.x, y = h.y - o.y, d = Math.hypot(x, y), f = 400 / (1 + d / 220) / d; shove(o, x * f, y * f); }
-    erupt(h.x + h.ox, h.y + h.oy, 2, h.main ? 0.85 : 0.42);
+    attract(h);
+    erupt(h.x + h.ox, h.y + h.oy, 2, h.main ? 1 : 0.55);
+  }
+  // Wherever the click, on a heart, the fire or the dark between, the hearts fall towards it.
+  const attract = (to) => { if (!calm.matches) wells.push({ to, t: 0, now: 0 }); };
+  // Flight: while empty space (or Enter on a heart) is held, one heart leads laps around the middle and the rest chase it.
+  let flight = null;
+  const takeOff = (x, y, heart, wait = 0.35) => { if (!calm.matches && !flight) flight = { x, y, heart, wait, t: 0 }; };
+  function land() {
+    const flew = !!flight?.lead;
+    if (flew) { flight.lead.drag = null; flight.well.on = false; }
+    flight = null; return flew;
+  }
+  function soar(dt) {
+    for (const w of wells) if (w.chase) { const c = w.chase; c.t = clamp(c.t + (c.on ? dt : -dt) / 0.8); c.now = step(c.t); }
+    if (!flight || (flight.wait -= dt) > 0) return;
+    const middle = { x: W / 2, y: H * 0.46 }, wide = W * 0.35, high = H * 0.3;
+    if (!flight.lead) {
+      const near = hearts.filter((h) => h.free).sort((a, b) => Math.hypot(a.x - flight.x, a.y - flight.y) - Math.hypot(b.x - flight.x, b.y - flight.y)), h = flight.heart?.free ? flight.heart : near[0];
+      if (!h) return;
+      Object.assign(flight, { lead: h, from: { x: h.x, y: h.y }, turn: Math.atan2((h.y - middle.y) / high, (h.x - middle.x) / wide), way: Math.random() < 0.5 ? 1 : -1, well: { on: true, t: 0, now: 0 } });
+      wells.push({ to: h, t: 0, now: 0, chase: flight.well });
+    }
+    flight.t += dt; flight.turn += dt * 1.25 * flight.way * step(flight.t / 1.2);
+    // Laps that swing wide and narrow, never quite the same twice.
+    const far = 0.88 + 0.16 * Math.sin(flight.t * 1.7), k = step(flight.t / 1.6);
+    flight.lead.drag = { x: mix(flight.from.x, middle.x + Math.cos(flight.turn) * wide * far, k), y: mix(flight.from.y, middle.y + Math.sin(flight.turn) * high * far, k) };
   }
   // A click on the fire or on a heart: a ball of flame bursts from it.
   // kind is whose flame it is: 0 and 1 are the two fires, 2 the hearts.
@@ -250,6 +289,7 @@ export async function createScene({ calm }) {
   }
   // Only a click on the fire feeds it: the whole of it leaps up, then settles higher than before.
   function stoke(x, y) {
+    attract({ x, y, ox: 0, oy: 0 });
     erupt(x, y, Math.random() < 0.5 ? 0 : 1);
     target = Math.min(TOP, target + 0.075);
     rises.push({ by: 0.17, t: 0 }, { by: -0.17, t: -0.45 });
@@ -268,6 +308,8 @@ export async function createScene({ calm }) {
   function update(dt, real = dt) {
     time += dt; turn(real);
     // The fire grows towards a goal that itself moves smoothly.
+    // Left alone it slowly sinks back to where it began.
+    const sink = Math.max(0, target - START) * (1 - Math.exp(-dt / 14)); target -= sink; asked -= sink; goal -= sink;
     if (target !== asked) { rises.push({ by: target - asked, t: 0 }); asked = target; }
     for (const g of rises) { goal += g.by * (step((g.t + dt) / 0.4) - step(g.t / 0.4)); g.t += dt; }
     rises = rises.filter((g) => g.t < 0.4);
@@ -277,13 +319,24 @@ export async function createScene({ calm }) {
     mouse.px = mouse.x; mouse.py = mouse.y;
     windV += ((clamp(mouse.vx / 900, -2.2, 2.2) - wind) * 26 - windV * 6) * dt; wind += windV * dt;
     mouse.seen = clamp(mouse.seen + (mouse.on ? real : -real) / 0.35); mouse.glow = step(mouse.seen);
+    mood += (Math.max(target, START) - mood) * (1 - Math.exp(-dt * 0.8));
+    scroll += dt * mix(0.55, 0.95, mood) * mix(1.7, 1, mood); tear += dt * mix(0.35, 0.8, mood) * mix(15, 6.5, mood);
     blast[2] = blast.power ? 0.55 * blast.power * tap((time - blast.at) / 0.35) : 0;
     for (const b of blasts) b.t += dt; blasts = blasts.filter((b) => b.t < BLAST);
     document.body.classList.toggle('flame', alive() && mouse.glow > 0.5);
     if (place === 'home') return;
     const great = hearts[0];
     if (!passing && great && Math.hypot(great.x - mouse.x, great.y - mouse.y) > great.size * 0.6) freed = true;
-    repel(...free());
+    heed(real); repel(...free());
+    soar(dt);
+    for (const w of wells) { w.t += dt; w.now = w.chase ? w.chase.now : tap(w.t / 0.7); }
+    wells = wells.filter((w) => (w.chase ? w.chase.now > 0 || w.chase.on : w.t < 0.7)); fall(hearts, wells, Math.hypot(W, H) * 0.42);
+    // The air the fire sets moving carries the hearts along. A click's own blast is left out, or it would undo its pull.
+    const calmAir = calm.matches || performance.now() - feel.last > 500 ? 0 : 1 - Math.min(1, wells.reduce((s, w) => s + w.now, 0)), follow = 1 - Math.exp(-dt * 7);
+    for (const h of hearts) {
+      h.airX += (h.gustX * calmAir - h.airX) * follow; h.airY += (h.gustY * calmAir - h.airY) * follow;
+      h.ax += h.airX * WIND; h.ay += h.airY * WIND;
+    }
     for (const h of hearts) {
       const age = time - h.born;
       h.pop = h.main && h.shared ? 1 : step((age - 0.35 - h.d / 1100) / 0.8);
@@ -300,7 +353,7 @@ export async function createScene({ calm }) {
       h.burn = clamp(h.burn + (h.lit ? dt : -dt) / 0.6); h.fire = step(h.burn);
       settle(h, dt);
       // Its button goes where it goes.
-      if (h.free && Math.hypot(h.x - h.atX - h.dx, h.y - h.atY - h.dy) > 0.4) { h.dx = h.x - h.atX; h.dy = h.y - h.atY; h.el.style.translate = `${h.dx.toFixed(1)}px ${h.dy.toFixed(1)}px`; }
+      if (Math.hypot(h.x + h.ox - h.atX - h.dx, h.y + h.oy - h.atY - h.dy) > 0.4) { h.dx = h.x + h.ox - h.atX; h.dy = h.y + h.oy - h.atY; h.el.style.translate = `${h.dx.toFixed(1)}px ${h.dy.toFixed(1)}px`; }
       h.kick = 1.5 * tap((time - h.tapped) / 0.8);
       h.beat = pulseAt(pageTime() - h.d / 2600) + h.extra * (1 - step(age / 0.6));
       h.pulse = Math.max(0, h.pop) * (1 + h.swell);
@@ -327,7 +380,7 @@ export async function createScene({ calm }) {
     const res = [W, H], aspect = W / H, L = clamp(level), hand = cursorSize();
     gl.bindVertexArray(flat); gl.disable(gl.BLEND);
     // Where the heat comes from.
-    run(P.bed, T.emit, { time, aspect, gradual: colors.gradual[0], level: L, power: clamp(level / 0.06) });
+    run(P.bed, T.emit, { mood, time, aspect, gradual: colors.gradual[0], level: L, power: clamp(level / 0.06) });
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
     // Lit hearts burn across their whole width, and nothing holds the flames in.
     for (const h of hearts) if (h.fire > 0.01) {
@@ -340,7 +393,7 @@ export async function createScene({ calm }) {
 
     const { vel, p, heat } = T;
     run(P.advect, vel[1], { vel: vel[0], src: vel[0], dt, aspect }); vel.reverse();
-    run(P.force, vel[1], { vel: vel[0], heat: heat[0], dt, aspect, time, wind, level: L, px: vel[0].px, blast, hand: [mouse.x / H, 1 - mouse.y / H, clamp(mouse.vx / H, -2.5, 2.5) * mouse.glow, clamp(-mouse.vy / H, -2.5, 2.5) * mouse.glow] }); vel.reverse();
+    run(P.force, vel[1], { mood, vel: vel[0], heat: heat[0], dt, aspect, time, wind, level: L, px: vel[0].px, blast, hand: [mouse.x / H, 1 - mouse.y / H, clamp(mouse.vx / H, -2.5, 2.5) * mouse.glow, clamp(-mouse.vy / H, -2.5, 2.5) * mouse.glow] }); vel.reverse();
     run(P.diverge, T.div, { vel: vel[0], heat: heat[0], px: vel[0].px });
     for (let i = 0; i < 22; i++) { run(P.jacobi, p[1], { p: p[0], div: T.div, px: vel[0].px }); p.reverse(); }
     run(P.project, vel[1], { p: p[0], vel: vel[0], px: vel[0].px }); vel.reverse();
@@ -348,7 +401,7 @@ export async function createScene({ calm }) {
     run(P.advect, T.fwd, { vel: vel[0], src: heat[0], dt, aspect });
     run(P.advect, T.back, { vel: vel[0], src: T.fwd, dt: -dt, aspect });
     const burn = 0.6 * (L * L + 0.0009) ** -0.4;
-    run(P.sharpen, heat[1], { vel: vel[0], src: heat[0], fwd: T.fwd, back: T.back, emit: T.emit, cool: [burn, burn, 4.2, 4.6], dt, aspect, level: L, time, px: heat[0].px, keep: place === 'home' ? [0, 0, 0, 1] : [1, 1, 1, 1] }); heat.reverse();
+    run(P.sharpen, heat[1], { mood, flow: tear, vel: vel[0], src: heat[0], fwd: T.fwd, back: T.back, emit: T.emit, cool: [burn, burn, 4.2, 4.6], dt, aspect, level: L, time, px: heat[0].px, keep: place === 'home' ? [0, 0, 0, 1] : [1, 1, 1, 1] }); heat.reverse();
   }
 
   // Ask the GPU how hot each heart is, and collect the answer a few frames later so nothing waits.
@@ -363,6 +416,7 @@ export async function createScene({ calm }) {
       const since = Math.min(0.15, (performance.now() - feel.last) / 1000); feel.last = performance.now();
       feel.asked.forEach((h, i) => {
         h.touched = felt[i * 4] / 255;
+        h.gustX = (felt[i * 4 + 1] / 255 - 0.5) * 6 * H; h.gustY = -(felt[i * 4 + 2] / 255 - 0.5) * 6 * H;
         if (h.touched > HOT) h.warm += 4 * since;
         if (h.resting && feel.when > h.resting && h.touched < 0.1 && level < START + 0.03) h.resting = 0;
       });
@@ -371,7 +425,7 @@ export async function createScene({ calm }) {
     feel.asked = hearts.slice(0, S.PROBES); feel.when = time;
     feel.asked.forEach((h, i) => spots.set([(h.x + h.ox) / W, 1 - (h.y + h.oy + (h.main ? h.size * 0.22 : 0)) / H, (h.size * 0.6) / W, (h.size * 0.6) / H], i * 4));
     gl.bindVertexArray(flat); gl.disable(gl.BLEND);
-    run(P.probe, T.probe, { heat: T.heat[0], spot: spots, count: [1, 1, 1, 1] });
+    run(P.probe, T.probe, { heat: T.heat[0], vel: T.vel[0], spot: spots, count: [1, 1, 1, 1] });
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pack); gl.bufferData(gl.PIXEL_PACK_BUFFER, S.PROBES * 4, gl.STREAM_READ);
     gl.readPixels(0, 0, S.PROBES, 1, gl.RGBA, gl.UNSIGNED_BYTE, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
     fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
@@ -382,7 +436,7 @@ export async function createScene({ calm }) {
     if (!alive()) return false;
     const spot = new Float32Array(S.PROBES * 4), px = new Uint8Array(4); spot.set([x / W, 1 - y / H, 14 / W, 14 / H]);
     gl.bindVertexArray(flat); gl.disable(gl.BLEND);
-    run(P.probe, T.probe, { heat: T.heat[0], spot, count: [1, 1, 0, 0] });
+    run(P.probe, T.probe, { heat: T.heat[0], vel: T.vel[0], spot, count: [1, 1, 0, 0] });
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
     return px[0] > 25;
   }
@@ -391,7 +445,7 @@ export async function createScene({ calm }) {
     const res = [W, H], aspect = W / H, blur = T.blur;
     gl.bindVertexArray(flat); gl.disable(gl.BLEND);
     if (place === 'home') { into(null); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); return drawCursor(res, aspect); }
-    run(P.glow, T.glow, { heat: T.heat[0], vel: T.vel[0], level: clamp(level), ...colors, gradual: colors.gradual[0], aspect, time });
+    run(P.glow, T.glow, { mood, flow: scroll, heat: T.heat[0], vel: T.vel[0], level: clamp(level), ...colors, gradual: colors.gradual[0], aspect, time });
     blur.forEach((b, i) => { const src = i ? blur[i - 1] : T.glow; run(P.shrink, b, { src, px: [src.px[0] * 1.5, src.px[1] * 1.5] }); });
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
     for (let i = blur.length - 1; i > 0; i--) run(P.grow, blur[i - 1], { src: blur[i], px: blur[i].px });
@@ -479,7 +533,8 @@ export async function createScene({ calm }) {
   const track = (e) => {
     const ui = e.target.closest?.('.ui');
     const since = clamp((e.timeStamp - track.last) / 1000, 0.004, 0.05); track.last = e.timeStamp;
-    if (!ui && !calm.matches && e.type === 'pointermove') for (const h of hearts) {
+    if (!calm.matches && e.type === 'pointermove') for (const h of hearts) if (h.held) drag(h, e);
+    if (!ui && !calm.matches && e.type === 'pointermove') for (const h of hearts) if (!h.drag) {
       const x = e.clientX - h.x - h.ox, y = e.clientY - h.y - h.oy;
       brush(h, e.movementX || 0, e.movementY || 0, x, y, h.size, since);
     }
@@ -492,20 +547,24 @@ export async function createScene({ calm }) {
   };
   track.last = 0;
   for (const t of ['pointermove', 'pointerdown', 'pointerup']) addEventListener(t, track, { passive: true });
+  for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => { for (const h of hearts) release(h); track.flew = land(); });
   addEventListener('pointercancel', () => (mouse.on = false));
   document.documentElement.addEventListener('pointerleave', () => (mouse.on = false));
   feed.addEventListener('click', (e) => e.detail ? stoke(e.clientX, e.clientY) : stoke(W * mix(0.2, 0.8, Math.random()), H * 0.95));
   // Flames wander outside the feed button, and clicking them counts too.
-  room.addEventListener('click', (e) => { if (e.target === room && burningAt(e.clientX, e.clientY)) stoke(e.clientX, e.clientY); });
+  room.addEventListener('pointerdown', (e) => { track.flew = false; if (e.target === room) takeOff(e.clientX, e.clientY); });
+  addEventListener('keyup', land); addEventListener('blur', land);
+  room.addEventListener('click', (e) => { if (e.target !== room || track.flew) return; const x = e.clientX, y = e.clientY; if (burningAt(x, y)) stoke(x, y); else attract({ x, y, ox: 0, oy: 0 }); });
   document.addEventListener('visibilitychange', () => { forgive(); spin(); });
   addEventListener('resize', () => {
     if (place === 'home') { if (raf) resize(); return; }
+    hint.text = null; land(); // everything's place has changed
     // The great heart carries on from where it is on screen, even between pages, whose shared spot has moved too.
     const at = hearts[0] && spotOf(hearts[0]);
     resize(); fresh = 5;
     if (passing) passing.box = middle($('gate').getBoundingClientRect());
     layout();
-    if (at) { const to = spotOf(hearts[0]); hearts[0].ox += at[0] - to[0]; hearts[0].oy += at[1] - to[1]; }
+    if (at) { const half = hearts[0].size / 2; at[0] = clamp(at[0], half, W - half); at[1] = clamp(at[1], half, H - half); const to = spotOf(hearts[0]); hearts[0].ox += at[0] - to[0]; hearts[0].oy += at[1] - to[1]; }
   });
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); chill(LOST); });
   canvas.addEventListener('webglcontextrestored', () => { try { setup(); resize(); chill(); fresh = 5; } catch (e) { console.error(e); chill(NEVER); } });
@@ -566,7 +625,8 @@ export async function createScene({ calm }) {
     return sheet;
   });
   const shut = () => { for (const sheet of sheets) sheet.open(false); };
-  $('guide').innerHTML = guide(matchMedia('(pointer: coarse)').matches);
+  const write = () => { $('guide').innerHTML = guide(matchMedia('(pointer: coarse)').matches, calm.matches); };
+  write(); calm.addEventListener('change', write);
   panel.addEventListener('submit', (e) => e.preventDefault());
   panel.addEventListener('input', (e) => {
     const key = e.target.closest('[data-key]')?.dataset.key;
@@ -587,7 +647,7 @@ export async function createScene({ calm }) {
 
   const middle = (b) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2, size: b.width });
 
-  const quench = () => { level = levelV = asked = goal = target = 0; rises = []; embers = []; blasts = []; hearts = []; passing = null; pen.textContent = ''; };
+  const quench = () => { level = levelV = asked = goal = target = 0; rises = []; embers = []; blasts = []; wells = []; flight = null; hearts = []; passing = null; pen.textContent = ''; };
   const now = () => { if (alive()) { update(0.001); simulate(0.001); render(); } };
 
   try { if (gl) setup(); } catch (e) { console.error(e); gl = null; }

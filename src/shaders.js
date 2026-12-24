@@ -53,10 +53,10 @@ void main() {
 
 // Heat comes in four channels: first fire, second fire, hearts, cursor.
 export const BED = `${HEAD}${NOISE}
-uniform float u_time, u_aspect, u_level, u_power, u_gradual;
+uniform float u_mood, u_time, u_aspect, u_level, u_power, u_gradual;
 void main() {
   vec2 p = vec2(v.x * u_aspect, v.y);
-  float wide = mix(13., 8., clamp(u_level * 1.3, 0., 1.));
+  float wide = mix(13., 8., clamp(u_mood * 1.3, 0., 1.));
   float n = fbm(vec2(p.x * wide, u_time * 1.15)), m = noise(vec2(p.x * wide * 3.1 + 9., u_time * 2.6));
   float tongue = sm(mix(.24, .38, u_level), .7, n * .75 + m * .32);
   float bed = sm(.018 + .05 * u_level, 0., v.y);
@@ -92,7 +92,7 @@ void main() {
 }`;
 // MacCormack step: advect forward, back, and correct the blur, so the flames keep their fine edges.
 export const SHARPEN = `${HEAD}${NOISE}
-uniform sampler2D u_vel, u_src, u_fwd, u_back, u_emit; uniform vec4 u_cool, u_keep; uniform float u_dt, u_aspect, u_level, u_time; uniform vec2 u_px;
+uniform sampler2D u_vel, u_src, u_fwd, u_back, u_emit; uniform vec4 u_cool, u_keep; uniform float u_dt, u_aspect, u_level, u_time, u_mood, u_flow; uniform vec2 u_px;
 void main() {
   vec2 k = u_dt / vec2(u_aspect, 1.), at = v - k * texture(u_vel, v - .5 * k * texture(u_vel, v).xy).xy;
   vec4 c = texture(u_fwd, v) + vec4(.3, .3, .2, .2) * (texture(u_src, v) - texture(u_back, v));
@@ -102,7 +102,7 @@ void main() {
   vec4 cool = u_cool;
   cool.xy *= 1. + 5. * sm(u_level * .95, u_level * 1.7 + .05, v.y);
   // Uneven cooling eats holes into the flames, so they lick and tear.
-  vec2 p = vec2(v.x * u_aspect, v.y - u_time * mix(.35, .8, u_level)) * mix(15., 6.5, u_level);
+  vec2 p = vec2(v.x * u_aspect, v.y) * mix(15., 6.5, u_mood) - vec2(0., u_flow);
   float gap = noise(p) * .6 + noise(p * 2.7 + 7.) * .4;
   cool *= .3 + 3.2 * gap * gap;
   c = max(c - u_dt * (cool * (.55 + .45 * c) + 4. * max(c - .95, 0.)), 0.);
@@ -121,7 +121,7 @@ void main() {
   o *= u_keep; // the home page has only the cursor's flame
 }`;
 export const FORCE = `${HEAD}${NOISE}
-uniform sampler2D u_vel, u_heat; uniform float u_dt, u_aspect, u_time, u_wind, u_level; uniform vec2 u_px;
+uniform sampler2D u_vel, u_heat; uniform float u_mood, u_dt, u_aspect, u_time, u_wind, u_level; uniform vec2 u_px;
 uniform vec4 u_hand; uniform vec4 u_blast; // xy, then velocity / xy, strength, radius
 float curl(vec2 p) {
   return texture(u_vel, p + vec2(u_px.x, 0.)).y - texture(u_vel, p - vec2(u_px.x, 0.)).y
@@ -136,7 +136,7 @@ void main() {
   vec2 p = vec2(v.x * u_aspect, v.y);
   u.y += u_dt * hot * mix(1.7, 3.1, u_level);
   u.y += u_dt * (h.z * 2.3 + h.w) * 1.6;
-  float k = mix(20., 8., u_level);
+  float k = mix(20., 8., u_mood);
   u += u_dt * (hot - .45 * min(h.z, hot)) * 11. * (vec2(noise(p * k + vec2(0., -u_time * 2.6)), noise(p * k + vec2(31., -u_time * 2.6))) - .5) * vec2(1.5, .7);
   // Small flames flicker on their own finer scale.
   u += u_dt * (h.z + h.w) * 7. * (vec2(noise(p * 34. + vec2(7., -u_time * 4.)), noise(p * 34. + vec2(53., -u_time * 4.))) - .5) * vec2(1., .6);
@@ -165,30 +165,30 @@ void main() {
   o = vec4(texture(u_vel, v).xy - .5 * g, 0., 1.);
 }`;
 
-// How much flame is on each heart: one pixel per heart, averaged over two rings around its middle.
-export const PROBES = 96;
+// How much flame is on each heart, and how the air moves there: one pixel per heart, averaged over two rings around its middle.
+export const PROBES = 200;
 export const PROBE = `${HEAD}
-uniform sampler2D u_heat; uniform vec4 u_count, u_spot[${PROBES}]; // centre, then ring radius, all in 0..1 screen units
+uniform sampler2D u_heat, u_vel; uniform vec4 u_count, u_spot[${PROBES}]; // centre, then ring radius, all in 0..1 screen units
 void main() {
-  vec4 s = u_spot[int(gl_FragCoord.x)]; float sum = 0.;
+  vec4 s = u_spot[int(gl_FragCoord.x)]; float sum = 0.; vec2 air = vec2(0.);
   for (int i = 0; i < 16; i++) {
     float a = float(i) * .7854 + .39, r = i < 8 ? 1. : .5;
     vec4 h = texture(u_heat, s.xy + vec2(cos(a), sin(a)) * s.zw * r);
-    sum += min(dot(h, u_count), 1.);
+    sum += min(dot(h, u_count), 1.); air += texture(u_vel, s.xy + vec2(cos(a), sin(a)) * s.zw * r).xy;
   }
-  o = vec4(sum / 16.);
+  o = vec4(sum / 16., air / 16. / 6. + .5, 1.); // the air moves at up to 3 screen heights a second either way
 }`;
 
 // Heat to light. Palettes run from the cool edge to the hot core, in linear colour.
 export const GLOW = `${HEAD}${NOISE}
-uniform sampler2D u_heat, u_vel; uniform vec3 u_one[4], u_two[4], u_vio[4], u_vio2[4]; uniform float u_aspect, u_time, u_level, u_gradual;
+uniform sampler2D u_heat, u_vel; uniform vec3 u_one[4], u_two[4], u_vio[4], u_vio2[4]; uniform float u_aspect, u_time, u_level, u_gradual, u_mood, u_flow;
 ${RAMP}${VEIL}
 void main() {
   vec4 h = texture(u_heat, v); vec2 u = texture(u_vel, v).xy;
   // Thin bright sheets inside the flames, leaning with the flow and rising with it.
   vec2 p = vec2(v.x * u_aspect, v.y); p.x -= tanh(u.x / (sqrt(u.y * u.y + .02) + .3) / 1.5) * .075;
-  float k = mix(1.7, 1., u_level), flow = u_time * mix(.55, .95, u_level);
-  vec2 a = vec2(p.x * 9., (p.y - flow) * 2.6) * k; a.x += 1.5 * (noise(vec2(p.x * 5., (p.y - flow * .8) * 4.) * k) - .5) + 1.2 * h.x;
+  float k = mix(1.7, 1., u_mood);
+  vec2 a = vec2(p.x * 9. * k, (p.y * k - u_flow) * 2.6); a.x += 1.5 * (noise(vec2(p.x * 5. * k, (p.y * k - u_flow * .8) * 4.)) - .5) + 1.2 * h.x;
   float n1 = 2. * noise(a) - 1., n2 = 2. * noise(a * vec2(2.7, 1.9) + 13.) - 1., sheet = exp(-1.7 * n1 * n1), fine = exp(-1.7 * n2 * n2);
   h.xy *= .36 + .48 * sheet * sheet + .26 * fine * fine * (.4 + sheet);
   h.xy *= mix(.95, .76, u_level); h.zw *= .8;

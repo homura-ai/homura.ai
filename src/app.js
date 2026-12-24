@@ -1,10 +1,10 @@
-import { brush, draw, inherit, loose, settle, turns } from './motion.js';
+import { brush, drag, draw, grab, inherit, loose, release, settle, turns } from './motion.js';
 
 const $ = (id) => document.getElementById(id);
 const body = document.body, toast = $('toast');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const pages = JSON.parse($('pages').textContent);
-let scene, loading, tries = 0, busy = false;
+let scene, loading, busy = false;
 
 // The hearts keep the visitor's color on every page.
 try {
@@ -12,8 +12,9 @@ try {
   if (/^rgb\(\d+ \d+ \d+\)$/.test(heart)) document.documentElement.style.setProperty('--heart', heart);
 } catch {}
 
-// A failed load is forgotten, so the next click tries again; the number keeps browsers from repeating the failure.
-const load = () => (loading ??= import(`./fire.js${tries ? `?${tries}` : ''}`).then((m) => m.createScene({ calm })).then((s) => (scene = s)).catch((e) => { loading = null; tries++; throw e; }));
+// If the fire can't be loaded, the links between the pages go back to being plain links, which load everything afresh.
+let stuck = false;
+const load = () => (loading ??= import('./fire.js').then((m) => m.createScene({ calm })).then((s) => (scene = s)).catch((e) => { stuck = true; throw e; }));
 
 // The page's title and description, for the address bar, bookmarks and sharing.
 function describe(view) {
@@ -75,22 +76,26 @@ let stroked = 0;
 $('home').addEventListener('pointermove', (e) => {
   const since = Math.min(0.05, Math.max(0.004, (e.timeStamp - stroked) / 1000)), b = $('gate').getBoundingClientRect(); stroked = e.timeStamp;
   if (calm.matches) return;
-  brush(home, e.movementX || 0, e.movementY || 0, e.clientX - b.x - b.width / 2 - home.ox, e.clientY - b.y - b.height / 2 - home.oy, b.width, since);
+  if (home.held) { drag(home, e); wake(); }
+  if (!home.drag) brush(home, e.movementX || 0, e.movementY || 0, e.clientX - b.x - b.width / 2 - home.ox, e.clientY - b.y - b.height / 2 - home.oy, b.width, since);
   if (home.pushes.length) wake();
 });
-$('gate').addEventListener('pointerdown', (e) => { if (calm.matches) return; const b = $('gate').getBoundingClientRect(); draw(home, b.x + b.width / 2 - e.clientX, b.y + b.height / 2 - e.clientY, b.width); wake(); });
+for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => release(home));
+$('gate').addEventListener('contextmenu', (e) => { if (e.pointerType !== 'mouse') e.preventDefault(); }); // a long press holds the heart
+$('gate').addEventListener('pointerdown', (e) => { if (calm.matches) return; $('gate').setPointerCapture(e.pointerId); grab(home, e, { x: home.ox, y: home.oy }); const b = $('gate').getBoundingClientRect(); draw(home, b.x + b.width / 2 - e.clientX, b.y + b.height / 2 - e.clientY, b.width); wake(); });
 
 calm.addEventListener('change', () => { Object.assign(home, loose()); art.style.transform = ''; });
 
 const plain = (e) => !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button);
-$('gate').addEventListener('click', (e) => { if (plain(e)) { e.preventDefault(); go('enter'); } });
-$('back').addEventListener('click', (e) => { if (plain(e)) { e.preventDefault(); go('home'); } });
-addEventListener('popstate', () => go(location.pathname.startsWith('/enter') ? 'enter' : 'home', false));
+$('gate').addEventListener('click', (e) => { if (e.detail && !calm.matches && home.hold?.long(e)) return e.preventDefault(); if (plain(e) && !stuck) { e.preventDefault(); go('enter'); } });
+$('back').addEventListener('click', (e) => { if (plain(e) && !stuck) { e.preventDefault(); go('home'); } });
+addEventListener('popstate', () => stuck ? location.reload() : go(location.pathname.startsWith('/enter') ? 'enter' : 'home', false));
 
 /* ---------- Toast after 15 seconds without a click ---------- */
 const COLD = 'The fire won’t light. Check your connection and try again.';
 let idle;
 const say = (text) => { toast.textContent = text; toast.classList.add('on'); };
+let spinShown = 0; // when the hint about spinning last came by itself
 function hush() { clearTimeout(idle); toast.classList.remove('on'); }
 const SPIN = 'The heart can spin. Flick its edge.';
 function hints() {
@@ -108,13 +113,19 @@ async function arm() {
     const all = hints(), text = all[n % all.length];
     if (busy || !text) return;
     if (toast.classList.contains('on') && toast.textContent !== text) { toast.classList.remove('on'); await wait(850); }
-    say(text);
+    const still = hints(); say(still[n % still.length] ?? text); // a full turn during the fade changes what to say
   }
 }
 turns.heard = () => { if (toast.classList.contains('on') && toast.textContent === SPIN) { hush(); arm(); } };
-for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { hush(); arm(); });
+// Until a heart has made a full turn, the hint about spinning also comes every 25 seconds, even to someone who never stops
+// clicking, and clicks leave it up long enough to read.
+setInterval(() => {
+  if (turns.full || calm.matches || busy || document.hidden || toast.classList.contains('on') || !hints().length) return;
+  say(SPIN); spinShown = performance.now();
+}, 25000);
+for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { if (toast.textContent !== SPIN || performance.now() - spinShown > 5000) hush(); arm(); });
 
 if (body.dataset.view === 'enter') load().then((s) => s.start()).catch((e) => { console.error(e); say(COLD); });
-else (window.requestIdleCallback ?? setTimeout)(() => load().then((s) => { if (!busy && body.dataset.view === 'home') s.rest(); }).catch(() => {})); // a click tries again, and says so if it fails
+else (window.requestIdleCallback ?? setTimeout)(() => load().then((s) => { if (!busy && body.dataset.view === 'home') s.rest(); }).catch(() => {}));
 arm();
 sync();

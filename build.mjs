@@ -5,7 +5,7 @@ import { step } from './src/motion.js';
 const here = new URL('.', import.meta.url).pathname;
 const dist = process.argv[2] ? process.argv[2].replace(/\/*$/, '/') : here + 'dist/';
 // The folder is emptied first, so it must be new, empty or an earlier build.
-if (existsSync(dist) && readdirSync(dist).length && !['fire.js', 'heartform.js'].every((f) => existsSync(dist + f))) throw new Error(`${dist} holds something other than a build of this site`);
+if (existsSync(dist) && readdirSync(dist).length && !['index.html', 'enter.html', 'fire.js'].every((f) => existsSync(dist + f))) throw new Error(`${dist} holds something other than a build of this site`);
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(dist + 'enter', { recursive: true });
 cpSync(here + 'public', dist, { recursive: true });
