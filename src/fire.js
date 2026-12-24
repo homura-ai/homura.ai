@@ -240,7 +240,7 @@ export async function createScene({ calm }) {
   const run = (prog, t, values) => { into(t); prog.set(values); gl.drawArrays(gl.TRIANGLES, 0, 3); };
   const quad = (prog, values) => { prog.set(values); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
   const clear = (t) => { into(t); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); };
-  const cursorSize = () => clamp(Math.min(W, H) * 0.068, 46, 62) * mouse.glow;
+  const cursorSize = () => clamp(Math.min(W, H) * 0.056, 38, 52) * mouse.glow;
 
   function simulate(dt) {
     const res = [W, H], aspect = W / H, L = clamp(level), hand = cursorSize();
