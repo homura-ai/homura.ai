@@ -238,12 +238,11 @@ void main() {
   vec3 c = mix(vec3(.76, .43, 1.), vec3(1., .54, 1.), u_lit); c = min(c * (1. + .13 * u_beat), 1.);
   // The glyph is the same light, only paler: soft-edged like the heart, and melting into it as it thins outwards.
   float ink = s.g;
-  float fade = exp(-dot(mid, mid) * 9.);
   // The glyph thins outwards more steeply than the heart, down to half of itself at the stroke tips.
   vec2 hub = e - vec2(.5, .532);
   float melt = .5 + .5 / (1. + exp((dot(hub, hub) - .023) / .0036));
-  vec3 pale = mix(c, vec3(1., .985, 1.), .9 * fade + .05);
-  c = mix(c, pale, (1. - (1. - ink) * exp(-s.b * 2.2)) * melt * u_glyph);
+  vec3 pale = mix(c, vec3(1., .985, 1.), .94);
+  c = mix(c, pale, (1. - (1. - ink) * exp(-s.b * 1.1)) * melt * u_glyph);
   // Some licks of fire pass over the heart and others behind it, so both sit at the same depth.
   float over = u_weave * sm(.3, .7, noise(v * vec2(26., 11.) + vec2(0., -u_time * 1.1))) * (1. - .7 * ink * u_glyph);
   c = 1. - (1. - c) * (1. - over * tone(texture(u_glow, v).rgb));
@@ -272,8 +271,9 @@ void main() {
   d += (noise(px / (size * .42) + vec2(0., -u_time * .45)) - .5) * size * .07 * ease(u_t / .5);
   // The edge is a glow like the hearts' own, and it is fully transparent at its smallest, which is still outside the heart.
   float light = ease(u_t / .16) * ease((1. - u_t) / .15), scene = ease(u_t / .16);
-  float hole = 1. / (1. + exp(clamp(d / glow * 4., -40., 40.))), rim = exp(-d * d / (glow * glow * .5)), haze = exp(-d * d / (glow * glow * 7.));
-  vec3 ring = vec3(.76, .43, 1.) * rim * .75 + vec3(.36, .12, .95) * haze * .55;
-  ring = 1. - exp(-1.3 * ring) * (1. - .92 * rim * rim * rim); // a white core, joined so that it never clips flat
+  float hole = 1. / (1. + exp(clamp(d / glow * 4., -40., 40.)));
+  // One violet glow with a single falloff, and a hair-thin white line where it peaks.
+  float halo = exp(1. - sqrt(1. + d * d / (glow * glow * 1.6))), line = exp(-d * d / (glow * glow * .03));
+  vec3 ring = 1. - (1. - vec3(.5, .2, 1.) * halo) * (1. - .95 * line);
   o = vec4(ring * light, hole * scene);
 }`;
