@@ -194,8 +194,9 @@ void main() {
   }
   vec3 blur = texture(u_aura, vec2(q.x, 1. - q.y)).rgb;
   float d = dot(blur, vec3(.22, .33, .45)) * smoothstep(.5, .36, max(abs(q.x - .5), abs(q.y - .5)));
-  float a = pow(min(d / .9, 1.), 1.5);
-  vec3 c = mix(vec3(.66, .34, 1.), vec3(.93, .6, 1.), u_lit) * (1. + .13 * u_beat);
+  vec2 mid = e - vec2(.5, .54);
+  float a = .94 * pow(min(d / .9, 1.), 1.4) * exp(-dot(mid, mid) * 2.6); // .94 is the opacity at the middle
+  vec3 c = mix(vec3(.76, .43, 1.), vec3(1., .68, 1.), u_lit) * (1. + .13 * u_beat);
   float ink = s.g * u_glyph;
   o = vec4(mix(c, vec3(1., .985, 1.), ink), 1.) * a; // the glyph shares the heart's opacity
 }`;
@@ -212,7 +213,7 @@ void main() {
 // The scene shows only through a burning heart-shaped hole; the other page is underneath. Red, green and blue
 // are the light of the burning edge, alpha is how much of the scene remains.
 export const BURN = `${HEAD}${NOISE}
-uniform float u_t, u_time; uniform vec2 u_res, u_at; uniform float u_from, u_to;
+uniform float u_t, u_time, u_closing; uniform vec2 u_res, u_at; uniform float u_from, u_to;
 float d2(vec2 p) { return dot(p, p); }
 float heart(vec2 p) {
   p.x = abs(p.x); p.y += .637; // the origin is the heart's centre of mass, so it grows evenly around it
@@ -225,7 +226,8 @@ void main() {
   float reach = min(14. + 90. * u_t, size * .13) * smoothstep(0., .3, u_t);
   d += (fbm(px / (40. + 60. * u_t) + vec2(0., -u_time * .9)) - .5) * reach * 1.6 + (noise(px / 11.) - .5) * 4. * smoothstep(0., .2, u_t);
   float hole = smoothstep(1., -1., d), rim = exp(-abs(d) / (3. + 7. * u_t)), haze = exp(-max(d, 0.) / (18. + 75. * u_t)), inner = exp(min(d, 0.) / (10. + 40. * u_t)) * hole;
-  float live = smoothstep(0., .1, u_t);
+  // Opening, it lights up at once. Closing, it fades all the way in and is gone when it reaches the heart.
+  float live = mix(smoothstep(0., .1, u_t), smoothstep(.12, .85, u_t), u_closing), scene = mix(live, smoothstep(.1, .6, u_t), u_closing);
   vec3 c = vec3(.32, .08, .95) * (haze * .8 * (1. - hole) + inner * .5) + vec3(.95, .75, 1.) * rim * 1.1;
-  o = vec4(c * live * smoothstep(1., .9, u_t), hole * live);
+  o = vec4(c * live * smoothstep(1., .9, u_t), hole * scene);
 }`;

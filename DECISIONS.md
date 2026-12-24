@@ -7,3 +7,4 @@
 - The home page text under the title is Homura's own. Change it in `src/page.html` and `build.mjs`.
 - A heart is one shape in one color whose opacity fades outwards; burning hearts are a brighter color. Change it: `HEART_FS` (`src/shaders.js`).
 - The picker has 14 palettes plus Yours. The hearts' own fire stays violet in all of them except Yours. Edit them in `MODES` (`src/fire.js`).
+- Hearts and the 炎 are 94% opaque at the middle and thin outwards, so fire shows through towards the edge. Change it: `.94` and the `exp` falloff in `HEART_FS` (`src/shaders.js`), then rerun `tools/bake-heart.mjs`.
