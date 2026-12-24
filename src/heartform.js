@@ -12,7 +12,7 @@ const glyph = (g) => { g.fillStyle = '#fff'; g.font = '48px Boku, serif'; g.text
 
 // A true Gaussian blur of an image's alpha, as values from 0 to 1.
 function blur(px, size, sigma) {
-  const R = Math.ceil(sigma * 3), kernel = Array.from({ length: 2 * R + 1 }, (_, i) => Math.exp(-((i - R) ** 2) / (2 * sigma * sigma)));
+  const R = Math.ceil(sigma * 4), kernel = Array.from({ length: 2 * R + 1 }, (_, i) => Math.exp(-((i - R) ** 2) / (2 * sigma * sigma)));
   const sum = kernel.reduce((a, b) => a + b), half = new Float32Array(size * size), out = new Float32Array(size * size);
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) { let t = 0; for (let i = Math.max(-R, -x); i <= R && x + i < size; i++) t += kernel[i + R] * px[(y * size + x + i) * 4 + 3]; half[y * size + x] = t / sum / 255; }
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) { let t = 0; for (let i = Math.max(-R, -y); i <= R && y + i < size; i++) t += kernel[i + R] * half[(y + i) * size + x]; out[y * size + x] = t / sum; }
@@ -23,7 +23,7 @@ export function heartTextures(gl) {
   gl.getExtension('EXT_color_buffer_float'); // needed to build mipmaps of the surface
   const S = 512, out = new Uint8Array(S * S * 4);
   // The glyph, softened once (green) and as a wide glow (blue).
-  const a = paint(S, (g) => g.fill(new Path2D(HEART))), sign = paint(S, glyph), b = blur(sign, S, 2.6), c = blur(sign, S, 13);
+  const a = paint(S, (g) => g.fill(new Path2D(HEART))), sign = paint(S, glyph), b = blur(sign, S, 5), c = blur(sign, S, 13);
   for (let i = 0; i < S * S; i++) out.set([a[i * 4 + 3], b[i] * 255, c[i] * 255, 255], i * 4);
 
   const make = (fill) => {
@@ -34,7 +34,7 @@ export function heartTextures(gl) {
   };
   // The heart as light: the shape blurred by three true Gaussians (narrow, middle, wide). Added together they
   // fall off without a step anywhere, so no edge shows.
-  const A = 192, k = A / 108 / HEART_ROOM, solid = paint(A, (g) => { g.setTransform(k, 0, 0, k, A / 2, A / 2); g.translate(-50, -50); g.fill(new Path2D(HEART)); });
+  const A = 256, k = A / 108 / HEART_ROOM, solid = paint(A, (g) => { g.setTransform(k, 0, 0, k, A / 2, A / 2); g.translate(-50, -50); g.fill(new Path2D(HEART)); });
   const glow = new Float32Array(A * A * 4).fill(1);
   [0.04, 0.085, 0.17].forEach((width, channel) => blur(solid, A, (width * A) / HEART_ROOM).forEach((x, i) => (glow[i * 4 + channel] = x)));
   return {

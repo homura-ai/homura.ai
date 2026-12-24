@@ -188,9 +188,9 @@ void main() {
   vec2 e = (q - .5) * ${HEART_ROOM.toFixed(2)} + .5, t = vec2(e.x, 1. - e.y);
   vec4 s = texture(u_shape, t);
   vec3 blur = texture(u_aura, vec2(q.x, 1. - q.y)).rgb;
-  float d = dot(blur, vec3(.22, .33, .45)) * smoothstep(.5, .36, max(abs(q.x - .5), abs(q.y - .5)));
+  float d = dot(blur, vec3(.22, .33, .45));
   vec2 mid = e - vec2(.5, .54);
-  float a = .94 * pow(min(d / .9, 1.), 1.4) * exp(-dot(mid, mid) * 2.6); // .94 is the opacity at the middle
+  float a = .94 * (1. - exp(-2.4 * d * d)) / .91 * exp(-dot(mid, mid) * 2.6); // .94 is the opacity at the middle
   if (u_solid > .5) {
     float f = clamp((t.y - .16) / mix(.6, .66, u_gradual), 0., 1.); // every stripe lands where the heart is solid enough to show it
     // Gradual: every colour spreads softly over its neighbours. Striped: each keeps to its own band.
@@ -205,7 +205,7 @@ void main() {
   float ink = s.g;
   float fade = exp(-dot(mid, mid) * 9.);
   vec3 pale = mix(c, vec3(1.12, 1.04, 1.15), .9 * fade + .05);
-  c = mix(c, pale, clamp(ink + s.b * .16, 0., 1.) * u_glyph);
+  c = mix(c, pale, (1. - (1. - ink) * (1. - s.b * .16)) * u_glyph);
   o = vec4(min(c, 1.) * a, a);
 }`;
 export const EMBER_VS = `#version 300 es
@@ -235,6 +235,6 @@ void main() {
   d += (fbm(px / (size * .28) + vec2(0., -u_time * .5)) - .5) * size * .1 * smoothstep(0., .35, u_t);
   // The edge is a glow like the hearts' own, and it is fully transparent at its smallest, which is still outside the heart.
   float light = smoothstep(0., .42, u_t) * smoothstep(1., .85, u_t), scene = smoothstep(0., .34, u_t);
-  float hole = smoothstep(soft, -soft, d), rim = exp(-d * d / (soft * soft * .5)), haze = exp(-abs(d) / (soft * 2.2));
+  float hole = 1. / (1. + exp(clamp(d / soft * 4., -40., 40.))), rim = exp(-d * d / (soft * soft * .5)), haze = exp(-d * d / (soft * soft * 7.));
   o = vec4((vec3(.76, .43, 1.) * rim * .75 + vec3(.36, .12, .95) * haze * .55) * light, hole * scene);
 }`;
