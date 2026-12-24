@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>{{title}}</title>
+<meta name="description" content="{{description}}">
+<link rel="canonical" href="https://homura.ai{{path}}">
+<meta property="og:title" content="{{title}}">
+<meta property="og:description" content="{{description}}">
+<meta property="og:url" content="https://homura.ai{{path}}">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/reggae.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body data-view="{{view}}">
+
+<main id="home">
+  <h1>I am Homura.</h1>
+  <a id="gate" href="/enter" aria-label="Enter">{{heart}}</a>
+  <p>Bearer of the violet flame. Sealed for a thousand years, and out early.</p>
+</main>
+
+<main id="enter">
+  <h1 class="sr">Homura: the fire</h1>
+  <canvas id="scene" aria-hidden="true"></canvas>
+  <button id="feed" type="button" aria-label="Feed the fire"></button>
+  <div id="hearts"></div>
+  <a id="back" class="ui" href="/">Homura</a>
+  <button id="dye" class="ui" type="button" aria-expanded="false" aria-controls="panel">Change the fire</button>
+  <form id="panel" class="ui" hidden></form>
+  <noscript>The fire needs JavaScript to burn.</noscript>
+</main>
+
+<svg id="iris" aria-hidden="true"></svg>
+<div id="toast" role="status"></div>
+</body>
+</html>
