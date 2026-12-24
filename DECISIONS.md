@@ -12,3 +12,4 @@
 - Text is sharp with a violet glow (`--halo` in `src/style.css`). Gradients and the transition's timing follow curves that are smooth in all derivatives (`smooth` in `build.mjs`, `glide` in `src/fire.js`).
 - Fonts: Eagle Lake for the title, Cormorant Upright 700 for everything else, Yuji Boku for 炎. Change them in `src/style.css`.
 - Everything that fades or moves follows curves that are continuous in every derivative. Exceptions: stripe mode, letter shapes, and the fluid simulation's own forces.
+- The 炎 fades from its middle more steeply than the heart, to 50% at the stroke tips. Its size and position are in `glyph` (`src/heartform.js`). Change the fade: `melt` in `HEART_FS` (`src/shaders.js`), then rerun `tools/bake-heart.mjs`.

@@ -216,8 +216,11 @@ void main() {
   // The glyph is the same light, only paler: soft-edged like the heart, and melting into it as it thins outwards.
   float ink = s.g;
   float fade = exp(-dot(mid, mid) * 9.);
+  // The glyph thins outwards more steeply than the heart, down to half of itself at the stroke tips.
+  vec2 hub = e - vec2(.5, .51);
+  float melt = .5 + .5 / (1. + exp((dot(hub, hub) - .023) / .0036));
   vec3 pale = mix(c, vec3(1., .985, 1.), .9 * fade + .05);
-  c = mix(c, pale, (1. - (1. - ink) * exp(-s.b * 2.2)) * u_glyph);
+  c = mix(c, pale, (1. - (1. - ink) * exp(-s.b * 2.2)) * melt * u_glyph);
   o = vec4(c * a, a);
 }`;
 export const EMBER_VS = `#version 300 es

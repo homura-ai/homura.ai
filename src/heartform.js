@@ -8,7 +8,7 @@ function paint(size, draw) {
   g.scale(size / 108, size / 108); g.translate(4, 4); draw(g, size);
   return g.getImageData(0, 0, size, size).data;
 }
-const glyph = (g) => { g.fillStyle = '#fff'; g.font = '48px Boku, serif'; g.textAlign = 'center'; g.fillText('炎', 50, 62); };
+const glyph = (g) => { g.fillStyle = '#fff'; g.font = '40px Boku, serif'; g.textAlign = 'center'; g.fillText('炎', 50, 63.5); };
 
 // A true Gaussian blur of an image's alpha, as values from 0 to 1.
 function blur(px, size, sigma) {
