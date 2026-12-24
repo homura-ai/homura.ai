@@ -1,4 +1,5 @@
-import { brush, drag, draw, grab, inherit, loose, release, settle, turns } from './motion.js';
+import { fill } from './heart.js';
+import { brush, drag, draw, grab, inherit, loose, listeners, release, settle, done } from './motion.js';
 
 const $ = (id) => document.getElementById(id);
 const body = document.body, toast = $('toast');
@@ -8,8 +9,8 @@ let scene, loading, busy = false;
 
 // The hearts keep the visitor's color on every page.
 try {
-  const { heart } = JSON.parse(localStorage.getItem('homura-fire'));
-  if (/^rgb\(\d+ \d+ \d+\)$/.test(heart)) document.documentElement.style.setProperty('--heart', heart);
+  const { heart, gradual } = JSON.parse(localStorage.getItem('homura-fire'));
+  if (heart.length <= 7 && heart.every((c) => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c))) document.documentElement.style.setProperty('--heart', fill(heart, gradual !== false));
 } catch {}
 
 // If the fire can't be loaded, the links between the pages go back to being plain links, which load everything afresh.
@@ -87,7 +88,7 @@ $('gate').addEventListener('pointerdown', (e) => { if (calm.matches) return; $('
 calm.addEventListener('change', () => { Object.assign(home, loose()); art.style.transform = ''; });
 
 const plain = (e) => !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button);
-$('gate').addEventListener('click', (e) => { if (e.detail && !calm.matches && home.hold?.long(e)) return e.preventDefault(); if (plain(e) && !stuck) { e.preventDefault(); go('enter'); } });
+$('gate').addEventListener('click', (e) => { if (e.detail && !calm.matches && home.dragged) return e.preventDefault(); if (plain(e) && !stuck) { e.preventDefault(); go('enter'); } });
 $('back').addEventListener('click', (e) => { if (plain(e) && !stuck) { e.preventDefault(); go('home'); } });
 addEventListener('popstate', () => stuck ? location.reload() : go(location.pathname.startsWith('/enter') ? 'enter' : 'home', false));
 
@@ -95,15 +96,32 @@ addEventListener('popstate', () => stuck ? location.reload() : go(location.pathn
 const COLD = 'The fire won’t light. Check your connection and try again.';
 let idle;
 const say = (text) => { toast.textContent = text; toast.classList.add('on'); };
-let spinShown = 0; // when the hint about spinning last came by itself
+let trickShown = 0; // when one of them last came by itself
 function hush() { clearTimeout(idle); toast.classList.remove('on'); }
-const SPIN = 'The heart can spin. Flick its edge.';
+const verb = () => (matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click');
+// One hint for everything there is to do. Those in HOME go for the first page's heart too, and those in CALM for visitors
+// who asked for less motion. learn() in motion.js is told when each has been done.
+const TRICKS = {
+  spin: () => 'The heart can spin. Flick its edge.',
+  drag: () => 'Drag a heart and let it go.',
+  fire: () => `${verb()} the fire to feed it.`,
+  heart: () => `${verb()} a heart and the rest fall in.`,
+  fly: () => 'Hold a small heart and watch it fly.',
+  stop: () => 'Hold the middle heart to stop time.',
+  dark: () => `${verb()} the dark to pull them there.`,
+  hole: () => 'Hold the dark and see what opens.',
+  sweep: () => (verb() === 'Tap' ? null : 'Sweep through the fire.'),
+};
+const HOME = ['spin', 'drag'], CALM = ['fire', 'heart', 'stop'];
 function hints() {
-  const verb = matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click', home = body.dataset.view === 'home';
+  const home = body.dataset.view === 'home';
   if (!home && (!scene || scene.cold)) return [];
-  const first = home ? `The heart is waiting. ${verb} it.` : scene.heartLit ? `The fire is hungry. ${verb} it.` : `The heart is still cold. ${verb} it.`;
-  return turns.full || calm.matches ? [first] : [first, SPIN];
+  if (!home && scene.stopped) return [`Time stands still. ${verb()} the middle heart.`, ...(done.has('back') ? [] : ['Hold it again to turn back time.'])];
+  const first = home ? `The heart is waiting. ${verb()} it.` : scene.heartLit ? `The fire is hungry. ${verb()} it.` : `The heart is still cold. ${verb()} it.`;
+  return [first, ...tricks()];
 }
+// Hints about what hasn't been tried yet.
+const tricks = () => scene?.stopped ? [] : Object.keys(TRICKS).filter((t) => !done.has(t) && (body.dataset.view === 'enter' || HOME.includes(t)) && (!calm.matches || CALM.includes(t))).map((t) => TRICKS[t]()).filter(Boolean);
 // Each hint gets fifteen seconds, then fades into the next. hush() stops the timer, and with it the whole round.
 const wait = (ms) => new Promise((done) => (idle = setTimeout(done, ms)));
 async function arm() {
@@ -113,17 +131,20 @@ async function arm() {
     const all = hints(), text = all[n % all.length];
     if (busy || !text) return;
     if (toast.classList.contains('on') && toast.textContent !== text) { toast.classList.remove('on'); await wait(850); }
-    const still = hints(); say(still[n % still.length] ?? text); // a full turn during the fade changes what to say
+    const still = hints(); say(still[n % still.length] ?? text); // what was tried during the fade needs no hint
   }
 }
-turns.heard = () => { if (toast.classList.contains('on') && toast.textContent === SPIN) { hush(); arm(); } };
-// Until a heart has made a full turn, the hint about spinning also comes every 25 seconds, even to someone who never stops
-// clicking, and clicks leave it up long enough to read.
+const isTrick = () => Object.values(TRICKS).some((hint) => hint() === toast.textContent);
+listeners.push(() => { if (toast.classList.contains('on') && isTrick() && !tricks().includes(toast.textContent)) { hush(); arm(); } });
+// These also come every 25 seconds, in turn, even to someone who never stops clicking, and clicks leave them up long
+// enough to read.
+let turn = 0;
 setInterval(() => {
-  if (turns.full || calm.matches || busy || document.hidden || toast.classList.contains('on') || !hints().length) return;
-  say(SPIN); spinShown = performance.now();
+  const left = tricks();
+  if (!left.length || busy || document.hidden || toast.classList.contains('on') || !hints().length) return;
+  say(left[turn++ % left.length]); trickShown = performance.now();
 }, 25000);
-for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { if (toast.textContent !== SPIN || performance.now() - spinShown > 5000) hush(); arm(); });
+for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { if (!isTrick() || performance.now() - trickShown > 5000) hush(); arm(); });
 
 if (body.dataset.view === 'enter') load().then((s) => s.start()).catch((e) => { console.error(e); say(COLD); });
 else (window.requestIdleCallback ?? setTimeout)(() => load().then((s) => { if (!busy && body.dataset.view === 'home') s.rest(); }).catch(() => {}));

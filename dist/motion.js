@@ -5,11 +5,12 @@ const level = (x, most) => most * Math.tanh(x / most); // follows x at first, th
 // Rises from 0 to 1 with every derivative continuous, including where it starts and stops.
 export const step = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : 1 / (1 + Math.exp(1 / x - 1 / (1 - x))));
 
-// Full turns made by any heart, and who wants to hear of them.
-export const turns = { full: 0, heard: null };
+// What the visitor has already made a heart do ('spin', 'fly'), so that hints about it can stop.
+export const done = new Set(), listeners = [];
+export const learn = (trick) => { if (!done.has(trick)) { done.add(trick); for (const f of listeners) f(); } };
 
 // A heart on springs. Pushes act over a seventh of a second instead of all at once, so nothing starts with a jerk.
-export const loose = () => ({ ox: 0, oy: 0, vx: 0, vy: 0, turn: 0, turnV: 0, wound: 0, swell: 0, swellV: 0, held: false, grip: 0, drag: null, pushes: [] });
+export const loose = () => ({ ox: 0, oy: 0, vx: 0, vy: 0, turn: 0, turnV: 0, wound: 0, swell: 0, swellV: 0, held: false, dragged: false, drag: null, pushes: [] });
 export const shove = (h, x, y, turn = 0, swell = 0) => h.pushes.push({ x, y, turn, swell, t: 0 });
 // Drawn in by a click: (dx, dy) is from the pointer to the heart's middle. It dips inwards and leans to the pointer.
 export function draw(h, dx, dy, size) {
@@ -32,15 +33,13 @@ export function brush(h, mx, my, x, y, size, dt) {
 // Picking a heart up, moving it and letting go. `at` is where it is, in the terms it moves in: a free heart's place, or how
 // far a tied one is from its own.
 export function grab(h, e, at) {
-  const x = at.x - e.clientX, y = at.y - e.clientY, since = e.timeStamp; let moved = false;
-  h.held = true;
-  h.hold = {
-    to: (e) => { moved ||= Math.hypot(e.clientX + x - at0.x, e.clientY + y - at0.y) > 6; return moved ? { x: e.clientX + x, y: e.clientY + y } : null; },
-    long: (e) => moved || e.timeStamp - since > 400,
-  };
-  const at0 = { x: at.x, y: at.y };
+  h.held = true; h.dragged = false; h.from = { x: e.clientX, y: e.clientY, atX: at.x, atY: at.y };
 }
-export const drag = (h, e) => { h.drag = h.hold.to(e); };
+export function drag(h, e) {
+  const x = e.clientX - h.from.x, y = e.clientY - h.from.y;
+  h.dragged ||= Math.hypot(x, y) > 6; if (h.dragged) learn('drag');
+  if (h.dragged) h.drag = { x: h.from.atX + x, y: h.from.atY + y };
+}
 export const release = (h) => { h.held = false; h.drag = null; }; // it keeps its speed, so it can be thrown
 export function settle(h, dt) {
   for (const p of h.pushes) {
@@ -48,8 +47,6 @@ export function settle(h, dt) {
     h.vx += p.x * part; h.vy += p.y * part; h.turnV += p.turn * part; h.swellV += p.swell * part;
   }
   if (h.pushes.length) h.pushes = h.pushes.filter((p) => p.t < 0.14);
-  h.grip = clamp(h.grip + (h.held ? dt : -dt) / 0.25); const grip = step(h.grip); // held, everything about it slows down
-  if (grip) { const keep = Math.exp(-dt * 5 * grip); h.turnV *= keep; if (!h.drag) { h.vx *= keep; h.vy *= keep; } }
   if (h.drag) {
     const x = h.free ? 'x' : 'ox', y = h.free ? 'y' : 'oy';
     h.vx += ((h.drag.x - h[x]) * 260 - h.vx * 32) * dt; h.vy += ((h.drag.y - h[y]) * 260 - h.vy * 32) * dt; h[x] += h.vx * dt; h[y] += h.vy * dt;
@@ -57,14 +54,14 @@ export function settle(h, dt) {
   else { h.vx += (-h.ox * 8 - h.vx * 5.7 + (h.ax ?? 0)) * dt; h.vy += (-h.oy * 8 - h.vy * 5.7 + (h.ay ?? 0)) * dt; h.ox += h.vx * dt; h.oy += h.vy * dt; }
   const drag = 0.3 + 0.45 * (1 + Math.cos(h.turn)) * Math.exp(-((h.turnV / 0.9) ** 2)); // more when slow and nearly upright, so it comes to rest
   h.turnV += (-Math.sin(h.turn) * 1.1 - h.turnV * drag) * dt; h.turn += h.turnV * dt; h.turn -= TAU * Math.round(h.turn / TAU);
-  h.wound += h.turnV * dt; if (Math.abs(h.wound) >= TAU) { h.wound = 0; turns.full++; turns.heard?.(); }
+  h.wound += h.turnV * dt; if (Math.abs(h.wound) >= TAU) { h.wound = 0; learn('spin'); }
   h.swellV += (-h.swell * 30 - h.swellV * 11) * dt; h.swell += h.swellV * dt;
 }
 // Words have a body too, as wide as the text and of negative mass: a row of points that push hearts away until there is
 // `space` around the text, and are hardly felt beyond that. (x, y) is its middle.
 export function body(x, y, halfW, halfH, space, strength = 1) {
   const long = Math.max(halfW - halfH, 1), n = Math.ceil(long / halfH) * 2 + 1, apart = (2 * long) / (n - 1), size = halfH + space;
-  return { y, soft: (0.4 * size) ** 2, mass: 4 * apart * size ** 4, strength, line: Array.from({ length: n }, (_, i) => x - long + i * apart) };
+  return { y, soft: (0.4 * size) ** 2, mass: apart * size ** 4, strength, line: Array.from({ length: n }, (_, i) => x - long + i * apart) };
 }
 // Free hearts push each other away, but only when they are close, and the tied one, the walls and the
 // words on screen push them too.
@@ -97,9 +94,9 @@ export function repel(free, tied, reach, core, gap, pip, [left, top, right, bott
 // can't crush the hearts together. `now` is how strong each well is, from 0 to 1.
 export function fall(hearts, wells, radius) {
   const sum = wells.reduce((s, w) => s + w.now, 0); if (!sum) return;
-  const pull = (2600 * 2.6 * Math.tanh(sum)) / sum / radius;
+  const pull = (5 * Math.tanh(sum)) / sum;
   for (const w of wells) for (const h of hearts) {
-    const x = w.to.x + w.to.ox - h.x - h.ox, y = w.to.y + w.to.oy - h.y - h.oy, f = (pull * w.now) / (1 + (x * x + y * y) / (radius * radius)) ** 1.5 * (h.free ? 1 : 0.25);
+    const x = w.to.x + w.to.ox - h.x - h.ox, y = w.to.y + w.to.oy - h.y - h.oy, f = (pull * w.now * (w.chase ? 2 : 1)) / (1 + (x * x + y * y) / (radius * radius)) ** 1.5 * (h.free ? 1 : 0.25);
     h.ax += x * f; h.ay += y * f;
   }
 }

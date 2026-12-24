@@ -25,6 +25,7 @@ To update, `git pull`.
 - `src/page.html`: the shell for both `/` and `/enter`
 - `src/app.js`: page changes, history, the 15-second toast
 - `src/fire.js`: the `/enter` scene: fluid simulation, hearts, cursor, embers, page transition, color panel (`PALETTES` holds the palettes)
+- `src/past.js`: the recording that lets time run backwards
 - `src/guide.js`: the words of the guide; update it when there is something new to do
 - `src/motion.js`: the springs and easing both pages share
 - `src/shaders.js`: all shaders; `src/gl.js`: WebGL2 helpers
