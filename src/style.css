@@ -5,9 +5,9 @@
   --night: #000; --lilac: #ecdcff;
   /* Surfaces fade from their middle to nothing. */
   --fade: radial-gradient(closest-side, smooth(bump, #000000, 1));
-  --glow: radial-gradient(closest-side, smooth(bump, #c79bff, .5));
   /* Text is sharp, with a violet glow. */
   --halo: 0 0 7px #c79bffb0, 0 0 18px #a45cff99;
+  --lit: 0 0 9px #f0e0ff, 0 0 24px #b56bff;
   --halo-big: 0 0 14px #d9b3ffb0, 0 0 44px #a45cffb0;
   --out: smooth-ease;
 }
@@ -50,10 +50,10 @@ body[data-view=home]:not([data-moving]) #enter, body[data-view=enter]:not([data-
 .burning, .burning #feed, .burning .heart { cursor: none; }
 .nogl .heart { background: url(/heart.webp) center/200% no-repeat; animation: beat .83333s linear infinite; translate: -50% -50%; transform: none; }
 .ui { font: inherit; }
-#back, #dye { text-shadow: var(--halo), 0 0 4px #000; position: absolute; top: max(14px, env(safe-area-inset-top)); padding: 10px 14px; color: #fff; background: none; border: 0; border-radius: 12px; text-decoration: none; cursor: pointer; font-size: 1.25rem; line-height: 1.2; transition: color .3s smooth-ease; }
+#back, #dye { position: absolute; top: max(14px, env(safe-area-inset-top)); padding: 10px 14px; color: #fff; background: none; border: 0; border-radius: 12px; text-decoration: none; cursor: pointer; font-size: 1.25rem; line-height: 1.2;  }
 #back { left: 14px; font-family: Cormorant, serif; }
 #dye { right: 14px; }
-#panel { position: absolute; top: 56px; right: 6px; width: min(356px, calc(100vw - 12px)); max-height: calc(100dvh - 76px); overflow: auto; padding: 34px 30px; background: #160720e0; mask: linear-gradient(smooth-edges(38px)), linear-gradient(90deg, smooth-edges(32px)); mask-composite: intersect; display: grid; gap: 18px; cursor: default; transform-origin: 90% 0; transition: transform .35s var(--out), opacity .3s smooth-ease, display .35s allow-discrete; text-shadow: var(--halo); }
+#panel { position: absolute; top: 56px; right: 6px; width: min(356px, calc(100vw - 12px)); max-height: calc(100dvh - 76px); overflow: auto; padding: 34px 30px; background: #160720fa; mask: linear-gradient(smooth-edges(38px)), linear-gradient(90deg, smooth-edges(32px)); mask-composite: intersect; display: grid; gap: 18px; cursor: default; transform-origin: 90% 0; transition: transform .35s var(--out), opacity .3s smooth-ease, display .35s allow-discrete; text-shadow: var(--halo); }
 #panel[hidden] { display: none; opacity: 0; transform: scale(.85); }
 @starting-style { #panel:not([hidden]) { opacity: 0; transform: scale(.85); } }
 #panel fieldset { border: 0; padding: 0; min-width: 0; }
@@ -61,17 +61,15 @@ body[data-view=home]:not([data-moving]) #enter, body[data-view=enter]:not([data-
 .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .modes label { position: relative; cursor: pointer; }
 .modes input { z-index: 1; position: absolute; inset: 0; opacity: 0; cursor: pointer; }
-.modes span { display: grid; gap: 6px; padding: 6px 4px 7px; text-align: center; font-size: .95rem; line-height: 1.1; border-radius: 11px; transition: color .3s smooth-ease; }
+.modes span { display: grid; gap: 6px; padding: 6px 4px 7px; text-align: center; font-size: .95rem; line-height: 1.1; border-radius: 11px;  }
 .modes i { height: 32px; mask: var(--fade); }
-.modes input:checked + span { color: #fff; }
 .modes input:focus-visible + span { outline: 3px solid #ffd2a8; }
 #panel [data-key][hidden] { display: none; }
 .modes label:last-child { grid-column: 1 / -1; }
 .tabs { display: flex; gap: 4px; }
 .tabs label { flex: 1; position: relative; cursor: pointer; }
 .tabs input { z-index: 1; position: absolute; inset: 0; opacity: 0; cursor: pointer; }
-.tabs span { display: block; padding: 8px 4px; text-align: center; font-size: 1.05rem; border-radius: 9px; transition: color .3s smooth-ease; }
-.tabs input:checked + span { color: #fff; }
+.tabs span { display: block; padding: 8px 4px; text-align: center; font-size: 1.05rem; border-radius: 9px;  }
 .tabs input:focus-visible + span { outline: 3px solid #ffd2a8; }
 #panel button { font: inherit; font-size: 1.1rem; color: var(--lilac); background: radial-gradient(closest-side, smooth(bump, #8f43f5, .5)); border: 0; border-radius: 9px; padding: 12px 11px; cursor: pointer;  }
 .bands { display: flex; mask: linear-gradient(90deg, smooth-edges(22px)); }
@@ -82,11 +80,13 @@ body[data-view=home]:not([data-moving]) #enter, body[data-view=enter]:not([data-
 .see { font-size: 1.15rem; display: flex; align-items: center; gap: 10px; cursor: pointer; }
 .see input { width: 20px; height: 20px; accent-color: #a45cff; }
 
-/* Highlights fade in and out. */
-.modes span, .tabs span, #panel button { position: relative; isolation: isolate; }
-.modes span::before, .tabs span::before, #panel button::before, #back::before, #dye::before { content: ''; position: absolute; z-index: -1; inset: 0; background: var(--glow); opacity: 0; transition: opacity .3s smooth-ease; }
-.modes label:hover span::before, .tabs label:hover span::before { opacity: .4; }
-.modes input:checked + span::before, .tabs input:checked + span::before, #panel button:hover::before, #back:hover::before, #dye:hover::before { opacity: 1; }
+/* Highlights are a stronger glow from the letters and swatches themselves. */
+.modes span, .tabs span, #panel button, #back, #dye { transition: text-shadow .3s smooth-ease, color .3s smooth-ease, filter .3s smooth-ease; }
+#back, #dye, .modes span, .tabs span, #panel button { text-shadow: var(--halo); }
+.modes label:hover span, .tabs label:hover span, #panel button:hover, #back:hover, #dye:hover { color: #fff; text-shadow: var(--lit); }
+.modes input:checked + span, .tabs input:checked + span { color: #fff; text-shadow: var(--lit); }
+.modes span { filter: drop-shadow(0 0 0 #c79bff00); }
+.modes input:checked + span { filter: drop-shadow(0 0 9px #c79bff); }
 
 /* Toast */
 #toast { position: fixed; z-index: 6; left: 50%; top: 8px; max-width: 100vw; width: max-content; padding: 26px clamp(36px, 8vw, 100px); background: radial-gradient(closest-side, smooth(bump, #160720, 1)); color: var(--lilac); font-size: 1.35rem; text-align: center; pointer-events: none; visibility: hidden; transform: translate(-50%, -160%) rotate(-4deg); transition: transform .7s smooth-ease, visibility 0s .7s; text-shadow: var(--halo); }

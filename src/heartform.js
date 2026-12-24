@@ -8,7 +8,12 @@ function paint(size, draw) {
   g.scale(size / 108, size / 108); g.translate(4, 4); draw(g, size);
   return g.getImageData(0, 0, size, size).data;
 }
-const glyph = (g) => { g.fillStyle = '#fff'; g.font = '40px Boku, serif'; g.textAlign = 'center'; g.fillText('炎', 50, 63.5); };
+// Centred on its ink, at the heart's middle: halfway across, and level with its centre of mass.
+const glyph = (g) => {
+  g.fillStyle = '#fff'; g.font = '40px Boku, serif'; g.textAlign = 'left';
+  const m = g.measureText('炎');
+  g.fillText('炎', 50 + (m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 2, 46.5 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
+};
 
 // A true Gaussian blur of an image's alpha, as values from 0 to 1.
 function blur(px, size, sigma) {

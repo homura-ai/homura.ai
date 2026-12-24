@@ -41,7 +41,7 @@ export const BED = `${HEAD}${NOISE}
 uniform float u_time, u_aspect, u_level, u_power, u_gradual;
 void main() {
   vec2 p = vec2(v.x * u_aspect, v.y);
-  float wide = mix(11., 5., clamp(u_level * 1.3, 0., 1.));
+  float wide = mix(13., 8., clamp(u_level * 1.3, 0., 1.));
   float n = fbm(vec2(p.x * wide, u_time * 1.15)), m = noise(vec2(p.x * wide * 3.1 + 9., u_time * 2.6));
   float tongue = sm(mix(.24, .38, u_level), .7, n * .75 + m * .32);
   float bed = sm(.018 + .05 * u_level, 0., v.y);
@@ -53,9 +53,19 @@ void main() {
   o = vec4(heat * (1. - side), heat * side, 0., 0.);
 }`;
 export const EMIT = `${HEAD.replace('in vec2 v;', 'in vec2 v; in vec2 q;')}${NOISE}
-uniform vec4 u_heat; uniform float u_time, u_seed;
+uniform sampler2D u_aura; uniform vec4 u_heat; uniform float u_time, u_seed, u_whole, u_licks;
 void main() {
-  // A soft, uneven ember bed: no outline, so nothing gets printed into the smoke above it.
+  if (u_whole > .5) {
+    // A heart burns all over: separate licks across its width, each flaring and dying on its own, strongest up its
+    // sides and along the top. The mask is soft, so no outline gets printed into the smoke.
+    vec2 p = q * vec2(1., .5) * u_licks + u_seed * vec2(37., 11.);
+    p.x += 1.6 * (noise(vec2(q.y * 5. - u_time * 1.3, u_seed * 50.)) - .5);
+    float lick = noise(vec2(p.x, p.y - u_time * .34 * u_licks)) * .6 + noise(vec2(p.x * 2.3, p.y * 1.7 - u_time * .59 * u_licks)) * .4;
+    float swell = .55 + .9 * noise(vec2(p.x * .5, u_time * 1.4 + u_seed * 90.));
+    o = u_heat * sm(.12, .8, texture(u_aura, vec2(q.x, 1. - q.y)).r) * sm(.3, .72, lick) * swell * mix(.5, 1.15, sm(.25, .75, q.y));
+    return;
+  }
+  // A soft, uneven ember bed.
   float r = length(q - .5) * 2., n = fbm(q * 3.1 + vec2(u_seed * 37., u_seed * 11. - u_time * 1.7));
   o = u_heat * exp(-r * r * 3.2) * sm(1., .7, r) * (.35 + 1.3 * n);
 }`;
@@ -71,7 +81,7 @@ export const SHARPEN = `${HEAD}${NOISE}
 uniform sampler2D u_vel, u_src, u_fwd, u_back, u_emit; uniform vec4 u_cool; uniform float u_dt, u_aspect, u_level, u_main, u_time; uniform vec2 u_px;
 void main() {
   vec2 k = u_dt / vec2(u_aspect, 1.), at = v - k * texture(u_vel, v - .5 * k * texture(u_vel, v).xy).xy;
-  vec4 c = texture(u_fwd, v) + .5 * (texture(u_src, v) - texture(u_back, v));
+  vec4 c = texture(u_fwd, v) + vec4(.5, .5, .2, .2) * (texture(u_src, v) - texture(u_back, v));
   vec2 g = (floor(at / u_px - .5) + .5) * u_px;
   vec4 a = texture(u_src, g), b = texture(u_src, g + vec2(u_px.x, 0.)), d = texture(u_src, g + vec2(0., u_px.y)), e = texture(u_src, g + u_px);
   c = clamp(c, min(min(a, b), min(d, e)), max(max(a, b), max(d, e)));
@@ -84,14 +94,22 @@ void main() {
   float dx = (v.x - .5) * u_aspect / u_main;
   cool.z = mix(cool.z, cool.z * .42, exp(-dx * dx * 2.5) * sm(.5 - u_main * .5, .5, v.y));
   c = max(c - u_dt * (cool * (.55 + .45 * c) + 4. * max(c - .95, 0.)), 0.);
-  vec4 fresh = texture(u_emit, v); o = max(c, fresh);
-  // Small flames take up heat gradually; adding it in one step would stamp a copy of the source every frame.
-  o.zw = c.zw + max(fresh.zw - c.zw, 0.) * (1. - exp(-u_dt * 14.));
+  vec4 fresh = texture(u_emit, v);
+  // Hearts burn continuously while the air moves, so spread their flame along the path travelled during this step.
+  // Otherwise fast air would leave a separate print of the source every step.
+  vec2 trail = vec2(0.); for (int i = 0; i < 12; i++) trail += texture(u_emit, mix(v, at, (float(i) + hash(gl_FragCoord.xy + u_time)) / 12.)).zw;
+  fresh.zw = trail / 12.; o = max(c, fresh);
+  // Small flames take up heat at a steady rate, less the hotter they already are.
+  o.zw = c.zw + trail / 12. * exp(-.9 * c.zw * c.zw) * (1. - exp(-u_dt * 13.));
   // Where the two fires meet they share their heat rather than adding it up.
   o.xy *= max(c.x + c.y, fresh.x + fresh.y) / max(o.x + o.y, 1e-4);
 }`;
+// Soft bumps where the hearts are, for the fire to flow around.
+export const BUMP = `${HEAD.replace('in vec2 v;', 'in vec2 v; in vec2 q;')}
+uniform float u_weight;
+void main() { float r = length(q - .5) * 2.; o = vec4(u_weight * exp(-r * r * 4.5)); }`;
 export const FORCE = `${HEAD}${NOISE}
-uniform sampler2D u_vel, u_heat; uniform float u_dt, u_aspect, u_time, u_wind, u_level; uniform vec2 u_px;
+uniform sampler2D u_vel, u_heat, u_bumps; uniform float u_dt, u_aspect, u_time, u_wind, u_level; uniform vec2 u_px;
 uniform vec4 u_hand; uniform vec4 u_blast; // xy, then velocity / xy, strength, radius
 float curl(vec2 p) {
   return texture(u_vel, p + vec2(u_px.x, 0.)).y - texture(u_vel, p - vec2(u_px.x, 0.)).y
@@ -108,6 +126,11 @@ void main() {
   u.y += u_dt * (h.z * .9 + h.w) * 1.6;
   float k = mix(20., 8., u_level);
   u += u_dt * hot * 11. * (vec2(noise(p * k + vec2(0., -u_time * 2.6)), noise(p * k + vec2(31., -u_time * 2.6))) - .5) * vec2(1.5, .7);
+  // Small flames flicker on their own finer scale.
+  u += u_dt * (h.z + h.w) * 9. * (vec2(noise(p * 34. + vec2(7., -u_time * 4.)), noise(p * 34. + vec2(53., -u_time * 4.))) - .5) * vec2(1., .6);
+  // The big fire parts around the hearts, so they stand in it instead of behind it.
+  vec2 slope = vec2(texture(u_bumps, v + vec2(u_px.x * 2., 0.)).r - texture(u_bumps, v - vec2(u_px.x * 2., 0.)).r, texture(u_bumps, v + vec2(0., u_px.y * 2.)).r - texture(u_bumps, v - vec2(0., u_px.y * 2.)).r);
+  u -= u_dt * min(h.x + h.y, 1.) * slope * vec2(95., 40.);
   u.x += u_dt * u_wind * hot;
   vec2 d = p - u_hand.xy; u = mix(u, u_hand.zw, exp(-dot(d, d) * 900.) * min(1., length(u_hand.zw) * 1.5) * .5);
   d = p - u_blast.xy; float r = length(d) + 1e-3;
@@ -118,7 +141,7 @@ void main() {
 export const DIVERGE = `${HEAD}
 uniform sampler2D u_vel, u_heat; uniform vec2 u_px;
 // Fire draws air in, which pinches its tongues to points.
-void main() { vec4 h = texture(u_heat, v); o = vec4(min(h.x + h.y + h.z + h.w, 1.) * 1.5 * u_px.y + .5 * (texture(u_vel, v + vec2(u_px.x, 0.)).x - texture(u_vel, v - vec2(u_px.x, 0.)).x + texture(u_vel, v + vec2(0., u_px.y)).y - texture(u_vel, v - vec2(0., u_px.y)).y)); }`;
+void main() { vec4 h = texture(u_heat, v); o = vec4(min(h.x + h.y + (h.z + h.w) * .2, 1.) * 1.5 * u_px.y + .5 * (texture(u_vel, v + vec2(u_px.x, 0.)).x - texture(u_vel, v - vec2(u_px.x, 0.)).x + texture(u_vel, v + vec2(0., u_px.y)).y - texture(u_vel, v - vec2(0., u_px.y)).y)); }`;
 export const JACOBI = `${HEAD}
 uniform sampler2D u_p, u_div; uniform vec2 u_px;
 void main() {
@@ -163,7 +186,7 @@ void main() {
   vec2 a = vec2(p.x * 9., (p.y - flow) * 2.6) * k; a.x += 1.5 * (noise(vec2(p.x * 5., (p.y - flow * .8) * 4.) * k) - .5) + 1.2 * h.x;
   float n1 = 2. * noise(a) - 1., n2 = 2. * noise(a * vec2(2.7, 1.9) + 13.) - 1., sheet = exp(-1.7 * n1 * n1), fine = exp(-1.7 * n2 * n2);
   h.xy *= .36 + .48 * sheet * sheet + .26 * fine * fine * (.4 + sheet);
-  h.xy *= mix(1., .86, u_level); h.zw *= .8;
+  h.xy *= mix(.95, .76, u_level); h.zw *= .8;
   float fire = h.x + h.y, s = fire > 1e-4 ? h.y / fire : 0.;
   s = mix(sm(.4, .6, s), s, u_gradual); // stripes, or one fire shading into the other
   vec3 c = mix(ramp(u_one, fire), ramp(u_two, fire), s) 
@@ -195,7 +218,7 @@ void main() {
 // the same shape and fade, wearing the fire's colours.
 export const HEART_ROOM = 2; // the quad is this much wider than the heart, to hold the fade
 export const HEART_FS = `${HEAD.replace('in vec2 v;', 'in vec2 v; in vec2 q;')}${NOISE}${TONE}${SOFT}
-uniform sampler2D u_shape, u_aura; uniform vec3 u_dye[7]; uniform int u_n; uniform float u_glyph, u_lit, u_beat, u_solid, u_gradual;
+uniform sampler2D u_shape, u_aura, u_glow; uniform vec3 u_dye[7]; uniform int u_n; uniform float u_glyph, u_lit, u_beat, u_solid, u_gradual, u_weave, u_time;
 void main() {
   vec2 e = (q - .5) * ${HEART_ROOM.toFixed(2)} + .5, t = vec2(e.x, 1. - e.y);
   vec4 s = texture(u_shape, t);
@@ -217,10 +240,13 @@ void main() {
   float ink = s.g;
   float fade = exp(-dot(mid, mid) * 9.);
   // The glyph thins outwards more steeply than the heart, down to half of itself at the stroke tips.
-  vec2 hub = e - vec2(.5, .51);
+  vec2 hub = e - vec2(.5, .532);
   float melt = .5 + .5 / (1. + exp((dot(hub, hub) - .023) / .0036));
   vec3 pale = mix(c, vec3(1., .985, 1.), .9 * fade + .05);
   c = mix(c, pale, (1. - (1. - ink) * exp(-s.b * 2.2)) * melt * u_glyph);
+  // Some licks of fire pass over the heart and others behind it, so both sit at the same depth.
+  float over = u_weave * sm(.3, .7, noise(v * vec2(26., 11.) + vec2(0., -u_time * 1.1))) * (1. - .7 * ink * u_glyph);
+  c = 1. - (1. - c) * (1. - over * tone(texture(u_glow, v).rgb));
   o = vec4(c * a, a);
 }`;
 export const EMBER_VS = `#version 300 es

@@ -54,7 +54,7 @@ export async function bakeHeart(size) {
   const c = document.createElement('canvas'); c.width = c.height = size;
   const gl = c.getContext('webgl2', { preserveDrawingBuffer: true, antialias: false }), t = heartTextures(gl);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, size, size); gl.bindVertexArray(gl.createVertexArray());
-  program(gl, S.QUAD_VS, S.HEART_FS).set({ ...t, res: [size, size], box: [size / 2, size / 2, size, size], turn: 0, n: 1, glyph: 1, lit: 0, beat: 0, solid: 0 });
+  program(gl, S.QUAD_VS, S.HEART_FS).set({ ...t, glow: t.shape, weave: 0, time: 0, res: [size, size], box: [size / 2, size / 2, size, size], turn: 0, n: 1, glyph: 1, lit: 0, beat: 0, solid: 0 });
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   return c.toDataURL('image/webp', 0.92);
 }
@@ -100,7 +100,7 @@ export async function createScene({ calm }) {
   function setup() {
     gl.getExtension('EXT_color_buffer_float'); gl.getExtension('EXT_color_buffer_half_float');
     const pass = (fs, vs = S.SCREEN_VS) => program(gl, vs, fs);
-    P = { bed: pass(S.BED), emit: pass(S.EMIT, S.QUAD_VS), advect: pass(S.ADVECT), sharpen: pass(S.SHARPEN), force: pass(S.FORCE), diverge: pass(S.DIVERGE), jacobi: pass(S.JACOBI), project: pass(S.PROJECT), glow: pass(S.GLOW), shrink: pass(S.SHRINK), grow: pass(S.GROW), probe: pass(S.PROBE), final: pass(S.FINAL), heart: pass(S.HEART_FS, S.QUAD_VS), burn: pass(S.BURN), ember: pass(S.EMBER_FS, S.EMBER_VS) };
+    P = { bed: pass(S.BED), emit: pass(S.EMIT, S.QUAD_VS), bump: pass(S.BUMP, S.QUAD_VS), advect: pass(S.ADVECT), sharpen: pass(S.SHARPEN), force: pass(S.FORCE), diverge: pass(S.DIVERGE), jacobi: pass(S.JACOBI), project: pass(S.PROJECT), glow: pass(S.GLOW), shrink: pass(S.SHRINK), grow: pass(S.GROW), probe: pass(S.PROBE), final: pass(S.FINAL), heart: pass(S.HEART_FS, S.QUAD_VS), burn: pass(S.BURN), ember: pass(S.EMBER_FS, S.EMBER_VS) };
     art = heartTextures(gl); flat = gl.createVertexArray(); dots = gl.createVertexArray(); T = null; fence = null;
     pack = gl.createBuffer();
     gl.bindVertexArray(dots); dotBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, dotBuf);
@@ -114,7 +114,7 @@ export async function createScene({ calm }) {
     const fit = (n) => { const k = Math.min(n / H, (n * 1.9) / W); return [Math.max(8, Math.round(W * k)), Math.max(8, Math.round(H * k))]; };
     const [vw, vh] = fit(Math.round(256 * Math.sqrt(quality))), [hw, hh] = fit(Math.round(800 * quality)), two = (w, h) => [surface(gl, w, h), surface(gl, w, h)];
     const half = (k) => [Math.max(4, hw >> k), Math.max(4, hh >> k)];
-    T = { vel: two(vw, vh), p: two(vw, vh), div: surface(gl, vw, vh), heat: two(hw, hh), fwd: surface(gl, hw, hh), back: surface(gl, hw, hh), emit: surface(gl, ...half(1)), glow: surface(gl, hw, hh), probe: surface(gl, S.PROBES, 1, gl.RGBA8), blur: [1, 2, 3, 4, 5, 6].map((k) => surface(gl, ...half(k))) };
+    T = { vel: two(vw, vh), p: two(vw, vh), div: surface(gl, vw, vh), bumps: surface(gl, vw, vh), heat: two(hw, hh), fwd: surface(gl, hw, hh), back: surface(gl, hw, hh), emit: surface(gl, ...half(1)), glow: surface(gl, hw, hh), probe: surface(gl, S.PROBES, 1, gl.RGBA8), blur: [1, 2, 3, 4, 5, 6].map((k) => surface(gl, ...half(k))) };
   }
 
   /* ---------- World ---------- */
@@ -253,15 +253,17 @@ export async function createScene({ calm }) {
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
     for (const h of hearts) if (h.fire > 0.03) {
       const s = h.size * h.pulse, [x, y] = spotOf(h);
-      quad(P.emit, { time, seed: h.seed, res, box: [x, y - s * 0.1, s * 1.05, s * 0.8], turn: h.turn, heat: [0, 0, h.fire * (2 + h.kick * 0.6), 0] });
+      quad(P.emit, { aura: art.aura, whole: 1, licks: h.main ? 9 : 5, time, seed: h.seed, res, box: [x, y - s * 0.03, s * S.HEART_ROOM * 1.12, s * S.HEART_ROOM * 1.12], turn: h.turn, heat: [0, 0, h.fire * ((h.main ? 1.7 : 2.6) + h.kick * 0.6), 0] });
     }
-    if (hand > 3) quad(P.emit, { time, seed: 0.37, res, box: [mouse.x, mouse.y - hand * 0.5, hand * 1.05, hand * 0.7], turn: 0, heat: [0, 0, 0, 2.2] });
-    for (const b of blasts) { const s = 90 + b.t * 700, k = 1.9 * tap(b.t / 0.42); quad(P.emit, { time, seed: b.x / W, res, box: [b.x, b.y, s, s], turn: 0, heat: [b.side ? k : 0, b.side ? 0 : k, 0, 0] }); }
+    if (hand > 3) quad(P.emit, { aura: art.aura, whole: 0, time, seed: 0.37, res, box: [mouse.x, mouse.y - hand * 0.5, hand * 1.05, hand * 0.7], turn: 0, heat: [0, 0, 0, 2.2] });
+    for (const b of blasts) { const s = 90 + b.t * 700, k = 1.9 * tap(b.t / 0.42); quad(P.emit, { aura: art.aura, whole: 0, time, seed: b.x / W, res, box: [b.x, b.y, s, s], turn: 0, heat: [b.side ? k : 0, b.side ? 0 : k, 0, 0] }); }
+    clear(T.bumps);
+    for (const h of hearts) if (h.pulse > 0.02) { const s = h.size * h.pulse * 1.9, [x, y] = spotOf(h); quad(P.bump, { res, box: [x, y, s, s], turn: 0, weight: h.main ? 1 : 0.6 }); }
     gl.disable(gl.BLEND);
 
     const { vel, p, heat } = T;
     run(P.advect, vel[1], { vel: vel[0], src: vel[0], dt, aspect }); vel.reverse();
-    run(P.force, vel[1], { vel: vel[0], heat: heat[0], dt, aspect, time, wind, level: L, px: vel[0].px, blast, hand: [mouse.x / H, 1 - mouse.y / H, clamp(mouse.vx / H, -2.5, 2.5) * mouse.glow, clamp(-mouse.vy / H, -2.5, 2.5) * mouse.glow] }); vel.reverse();
+    run(P.force, vel[1], { vel: vel[0], heat: heat[0], bumps: T.bumps, dt, aspect, time, wind, level: L, px: vel[0].px, blast, hand: [mouse.x / H, 1 - mouse.y / H, clamp(mouse.vx / H, -2.5, 2.5) * mouse.glow, clamp(-mouse.vy / H, -2.5, 2.5) * mouse.glow] }); vel.reverse();
     run(P.diverge, T.div, { vel: vel[0], heat: heat[0], px: vel[0].px });
     for (let i = 0; i < 22; i++) { run(P.jacobi, p[1], { p: p[0], div: T.div, px: vel[0].px }); p.reverse(); }
     run(P.project, vel[1], { p: p[0], vel: vel[0], px: vel[0].px }); vel.reverse();
@@ -301,7 +303,7 @@ export async function createScene({ calm }) {
     gl.disable(gl.BLEND);
     run(P.final, null, { glow: T.glow, bloom: blur[0], time });
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    const room = S.HEART_ROOM, base = { ...art, res, solid: 0 };
+    const room = S.HEART_ROOM, base = { ...art, glow: T.glow, weave: 0.6, time, res, solid: 0 };
     const heart = (h) => {
       const s = h.size * h.pulse * room, [x, y] = spotOf(h);
       quad(P.heart, { ...base, box: [x, y, s, s], turn: h.turn, n: 1, glyph: h.main ? 1 : 0, lit: h.fire, beat: clamp(h.beat + h.kick, 0, 1.5) });
