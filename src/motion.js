@@ -11,10 +11,10 @@ export const turns = { full: 0, heard: null };
 // A heart on springs. Pushes act over a seventh of a second instead of all at once, so nothing starts with a jerk.
 export const loose = () => ({ ox: 0, oy: 0, vx: 0, vy: 0, turn: 0, turnV: 0, wound: 0, swell: 0, swellV: 0, pushes: [] });
 export const shove = (h, x, y, turn = 0, swell = 0) => h.pushes.push({ x, y, turn, swell, t: 0 });
-// Knocked away from a click at (dx, dy) from the pointer to the heart's middle.
-export function knock(h, dx, dy, size) {
-  const x = level((dx / size) * 2, 1), y = level((dy / size) * 2, 1), push = 120 + size * 0.7;
-  shove(h, x * push, (y - 0.6) * push, (x || Math.random() - 0.5) * 0.05, 0.95);
+// Drawn in by a click: (dx, dy) is from the pointer to the heart's middle. It dips inwards and leans to the pointer.
+export function draw(h, dx, dy, size) {
+  const pull = 120 + size * 0.7;
+  shove(h, -level((dx / size) * 2, 1) * pull, -level((dy / size) * 2, 1) * pull, -level((dx / size) * 2, 1) * 0.05, -0.95);
 }
 // Stroked by a pointer that is at (x, y) from the heart's middle and moved by (mx, my) in dt seconds. The heart turns
 // like a wheel under a hand: a stroke along its edge drags it round, one through its middle doesn't, and a slow one
@@ -35,11 +35,43 @@ export function settle(h, dt) {
     h.vx += p.x * part; h.vy += p.y * part; h.turnV += p.turn * part; h.swellV += p.swell * part;
   }
   if (h.pushes.length) h.pushes = h.pushes.filter((p) => p.t < 0.14);
-  h.vx += (-h.ox * 20 - h.vx * 9) * dt; h.vy += (-h.oy * 20 - h.vy * 9) * dt; h.ox += h.vx * dt; h.oy += h.vy * dt;
+  if (h.free) { h.vx += (h.ax - h.vx * 5) * dt; h.vy += (h.ay - h.vy * 5) * dt; h.x += h.vx * dt; h.y += h.vy * dt; }
+  else { h.vx += (-h.ox * 20 - h.vx * 9) * dt; h.vy += (-h.oy * 20 - h.vy * 9) * dt; h.ox += h.vx * dt; h.oy += h.vy * dt; }
   const drag = 0.3 + 0.45 * (1 + Math.cos(h.turn)) * Math.exp(-((h.turnV / 0.9) ** 2)); // more when slow and nearly upright, so it comes to rest
   h.turnV += (-Math.sin(h.turn) * 1.1 - h.turnV * drag) * dt; h.turn += h.turnV * dt; h.turn -= TAU * Math.round(h.turn / TAU);
   h.wound += h.turnV * dt; if (Math.abs(h.wound) >= TAU) { h.wound = 0; turns.full++; turns.heard?.(); }
   h.swellV += (-h.swell * 30 - h.swellV * 11) * dt; h.swell += h.swellV * dt;
+}
+// Free hearts push each other away, but only when they are close, and the tied one and the walls push them too. Nothing
+// else holds them in place, and that alone spreads them into an even triangular tiling.
+export function repel(free, tied, reach, gap, [left, top, right, bottom]) {
+  const most = 1.7 * gap, soft = (0.5 * gap) ** 2, hard = 2 * most * gap ** 5, tiedSoft = (0.5 * reach) ** 2, tiedHard = 2 * most * reach ** 5;
+  const s = 0.1 * gap, wallSoft = (0.2 * gap) ** 2, wallHard = most * (0.5 * gap) ** 5, cx = tied.x + tied.ox, cy = tied.y + tied.oy, n = free.length;
+  const wall = (d) => { const near = d > 9 * s ? d : s * Math.log1p(Math.exp(d / s)), q = near * near + wallSoft; return wallHard / (q * q * Math.sqrt(q)); };
+  for (let i = 0; i < n; i++) {
+    const h = free[i], x = h.x - cx, y = h.y - cy, q = x * x + y * y + tiedSoft, f = tiedHard / (q * q * q);
+    h.ax = x * f + wall(h.x - left) - wall(right - h.x); h.ay = y * f + wall(h.y - top) - wall(bottom - h.y);
+  }
+  for (let i = 0; i < n; i++) {
+    const a = free[i], X = a.x, Y = a.y; let ax = 0, ay = 0;
+    for (let j = i + 1; j < n; j++) {
+      const b = free[j], x = X - b.x, y = Y - b.y, q = x * x + y * y + soft, f = hard / (q * q * q), fx = x * f, fy = y * f;
+      ax += fx; ay += fy; b.ax -= fx; b.ay -= fy;
+    }
+    a.ax += ax; a.ay += ay;
+  }
+}
+// Drops the free hearts at random and lets them push each other until they stand still.
+export function scatter(free, tied, reach, gap, box) {
+  const [left, top, right, bottom] = box, dt = 1 / 20;
+  for (const h of free) do { h.x = left + (right - left) * Math.random(); h.y = top + (bottom - top) * Math.random(); } while (Math.hypot(h.x - tied.x, h.y - tied.y) < reach * 0.6);
+  for (let i = 0; i < 900; i++) {
+    repel(free, tied, reach, gap, box);
+    let fastest = 0;
+    for (const h of free) { h.vx += (h.ax - h.vx * 2.6) * dt; h.vy += (h.ay - h.vy * 2.6) * dt; h.x += h.vx * dt; h.y += h.vy * dt; fastest = Math.max(fastest, h.vx * h.vx + h.vy * h.vy); }
+    if (i > 60 && fastest < 1) break;
+  }
+  for (const h of free) h.vx = h.vy = 0;
 }
 // Lets one drawing of a heart carry on the movement of another.
 export const inherit = (to, from) => { for (const k in loose()) to[k] = k === 'pushes' ? from[k].map((p) => ({ ...p })) : from[k]; };

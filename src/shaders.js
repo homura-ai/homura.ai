@@ -166,7 +166,7 @@ void main() {
 }`;
 
 // How much flame is on each heart: one pixel per heart, averaged over two rings around its middle.
-export const PROBES = 64;
+export const PROBES = 96;
 export const PROBE = `${HEAD}
 uniform sampler2D u_heat; uniform vec4 u_count, u_spot[${PROBES}]; // centre, then ring radius, all in 0..1 screen units
 void main() {

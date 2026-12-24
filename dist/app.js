@@ -1,4 +1,4 @@
-import { brush, inherit, knock, loose, settle, turns } from './motion.js';
+import { brush, draw, inherit, loose, settle, turns } from './motion.js';
 
 const $ = (id) => document.getElementById(id);
 const body = document.body, toast = $('toast');
@@ -78,7 +78,7 @@ $('home').addEventListener('pointermove', (e) => {
   brush(home, e.movementX || 0, e.movementY || 0, e.clientX - b.x - b.width / 2 - home.ox, e.clientY - b.y - b.height / 2 - home.oy, b.width, since);
   if (home.pushes.length) wake();
 });
-$('gate').addEventListener('pointerdown', (e) => { if (calm.matches) return; const b = $('gate').getBoundingClientRect(); knock(home, b.x + b.width / 2 - e.clientX, b.y + b.height / 2 - e.clientY, b.width); wake(); });
+$('gate').addEventListener('pointerdown', (e) => { if (calm.matches) return; const b = $('gate').getBoundingClientRect(); draw(home, b.x + b.width / 2 - e.clientX, b.y + b.height / 2 - e.clientY, b.width); wake(); });
 
 calm.addEventListener('change', () => { Object.assign(home, loose()); art.style.transform = ''; });
 

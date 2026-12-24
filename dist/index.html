@@ -34,8 +34,12 @@
   <button id="feed" type="button" aria-label="Feed the fire"></button>
   <div id="hearts"></div>
   <a id="back" class="ui" href="/">Back</a>
-  <button id="dye" class="ui" type="button" aria-expanded="false" aria-controls="panel">Change the fire</button>
-  <form id="panel" class="ui" inert></form>
+  <nav class="ui">
+    <button id="dye" type="button" aria-expanded="false" aria-controls="panel">Change the fire</button>
+    <button id="ask" type="button" aria-expanded="false" aria-controls="guide">Guide</button>
+  </nav>
+  <form id="panel" class="ui sheet" inert></form>
+  <section id="guide" class="ui sheet" aria-label="Guide" tabindex="-1" inert></section>
   <p id="cold" role="status"></p>
   <noscript>The fire needs JavaScript to burn.</noscript>
 </main>
