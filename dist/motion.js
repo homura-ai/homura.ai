@@ -10,7 +10,7 @@ export const done = new Set(), listeners = [];
 export const learn = (trick) => { if (!done.has(trick)) { done.add(trick); for (const f of listeners) f(); } };
 
 // A heart on springs. Pushes act over a seventh of a second instead of all at once, so nothing starts with a jerk.
-export const loose = () => ({ ox: 0, oy: 0, vx: 0, vy: 0, turn: 0, turnV: 0, wound: 0, swell: 0, swellV: 0, held: false, dragged: false, drag: null, pushes: [] });
+export const loose = () => ({ ox: 0, oy: 0, vx: 0, vy: 0, turn: 0, turnV: 0, wound: 0, swell: 0, swellV: 0, pushes: [] });
 export const shove = (h, x, y, turn = 0, swell = 0) => h.pushes.push({ x, y, turn, swell, t: 0 });
 // Drawn in by a click: (dx, dy) is from the pointer to the heart's middle. It dips inwards and leans to the pointer.
 export function draw(h, dx, dy, size) {
@@ -30,10 +30,10 @@ export function brush(h, mx, my, x, y, size, dt) {
 }
 // Soft springs with just enough damping never to swing past the middle (damping = 2 * sqrt(stiffness)). Turning is
 // different: it hangs like a pendulum, so with enough speed it goes over the top and round, then sways upright.
-// Picking a heart up, moving it and letting go. `at` is where it is, in the terms it moves in: a free heart's place, or how
+// Picking a heart up, moving it and letting go, each by one pointer (from.id). `at` is where it is, in the terms it moves in: a free heart's place, or how
 // far a tied one is from its own.
 export function grab(h, e, at) {
-  h.held = true; h.dragged = false; h.from = { x: e.clientX, y: e.clientY, atX: at.x, atY: at.y };
+  h.held = true; h.dragged = h.used = false; h.from = { id: e.pointerId, x: e.clientX, y: e.clientY, atX: at.x, atY: at.y };
 }
 export function drag(h, e) {
   const x = e.clientX - h.from.x, y = e.clientY - h.from.y;

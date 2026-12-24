@@ -77,13 +77,15 @@ let stroked = 0;
 $('home').addEventListener('pointermove', (e) => {
   const since = Math.min(0.05, Math.max(0.004, (e.timeStamp - stroked) / 1000)), b = $('gate').getBoundingClientRect(); stroked = e.timeStamp;
   if (calm.matches) return;
-  if (home.held) { drag(home, e); wake(); }
+  if (home.held && home.from.id === e.pointerId) { drag(home, e); wake(); }
   if (!home.drag) brush(home, e.movementX || 0, e.movementY || 0, e.clientX - b.x - b.width / 2 - home.ox, e.clientY - b.y - b.height / 2 - home.oy, b.width, since);
   if (home.pushes.length) wake();
 });
-for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => release(home));
+for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) addEventListener(t, (e) => { if (home.from?.id === e.pointerId) release(home); });
+addEventListener('blur', () => release(home));
+document.addEventListener('visibilitychange', () => release(home));
 $('gate').addEventListener('contextmenu', (e) => { if (e.pointerType !== 'mouse') e.preventDefault(); }); // a long press holds the heart
-$('gate').addEventListener('pointerdown', (e) => { if (calm.matches) return; $('gate').setPointerCapture(e.pointerId); grab(home, e, { x: home.ox, y: home.oy }); const b = $('gate').getBoundingClientRect(); draw(home, b.x + b.width / 2 - e.clientX, b.y + b.height / 2 - e.clientY, b.width); wake(); });
+$('gate').addEventListener('pointerdown', (e) => { if (calm.matches || home.held) return; $('gate').setPointerCapture(e.pointerId); grab(home, e, { x: home.ox, y: home.oy }); const b = $('gate').getBoundingClientRect(); draw(home, b.x + b.width / 2 - e.clientX, b.y + b.height / 2 - e.clientY, b.width); wake(); });
 
 calm.addEventListener('change', () => { Object.assign(home, loose()); art.style.transform = ''; });
 
@@ -112,7 +114,7 @@ const TRICKS = {
   hole: () => 'Hold the dark and see what opens.',
   sweep: () => (verb() === 'Tap' ? null : 'Sweep through the fire.'),
 };
-const HOME = ['spin', 'drag'], CALM = ['fire', 'heart', 'stop'];
+const HOME = ['spin', 'drag'], CALM = ['fire'];
 function hints() {
   const home = body.dataset.view === 'home';
   if (!home && (!scene || scene.cold)) return [];

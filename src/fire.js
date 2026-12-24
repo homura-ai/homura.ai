@@ -146,7 +146,7 @@ export async function createScene({ calm }) {
     gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 1, gl.FLOAT, false, 20, 16);
   }
   function surfaces() {
-    const old = T; past.forget();
+    const old = T;
     // Phones get the same detail per inch: size by the short side, capped by the long one.
     const fit = (n) => { const k = Math.min(n / H, (n * 1.9) / W); return [Math.max(8, Math.round(W * k)), Math.max(8, Math.round(H * k))]; };
     const [vw, vh] = fit(Math.round(256 * Math.sqrt(quality))), [hw, hh] = fit(Math.round(800 * quality)), two = (w, h) => [surface(gl, w, h), surface(gl, w, h)];
@@ -194,7 +194,6 @@ export async function createScene({ calm }) {
   // One big heart is tied to the middle. The rest float free and push each other apart (see repel); they start anywhere
   // at all and find their own places. Every size here goes by the room there is, so only the screen's shape matters.
   function layout() {
-    past?.forget();
     const old = new Map(hearts.map((h) => [h.key, h])), big = 0.3 * Math.min(W, H);
     const gap = Math.sqrt((0.9 * W * H) / (SMALL * Math.sin(TAU / 6))), pip = gap * 0.46;
     const focused = hearts.find((h) => h.el === document.activeElement)?.key;
@@ -213,22 +212,25 @@ export async function createScene({ calm }) {
       el.type = 'button'; el.className = main ? 'heart great' : 'heart';
       el.style.cssText = `left:${x}px;top:${y}px;width:${size}px;height:${size}px`;
       // Held still it takes off, moved it is dragged. Letting go after either isn't a click.
-      el.addEventListener('pointerdown', (e) => { track.flew = track.spent = false; el.setPointerCapture(e.pointerId); grab(h, e, h.free ? h : { x: h.ox, y: h.oy }); takeOff(h, 0.35); });
-      el.addEventListener('click', (e) => { if (calm.matches || !e.detail || !(h.dragged || track.flew || track.spent)) touch(h, e); });
-      el.addEventListener('keydown', (e) => { if (e.repeat && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if (!track.spent) takeOff(h, 0); } });
-      el.addEventListener('keyup', (e) => { if (flight?.lead || track.spent) e.preventDefault(); track.spent = false; }); // or Space would click it on being let go
+      el.addEventListener('pointerdown', (e) => { if (h.held) return; el.setPointerCapture(e.pointerId); grab(h, e, h.free ? h : { x: h.ox, y: h.oy }); takeOff(h, e.pointerId); });
+      el.addEventListener('click', (e) => { if (calm.matches || !e.detail || !(h.dragged || h.used)) touch(h, e); });
+      // A key held down does what a held pointer does, so it only counts as a click when it is let go without having done so.
+      const isKey = (e) => e.key === 'Enter' || e.key === ' ';
+      el.addEventListener('keydown', (e) => { if (!isKey(e)) return; e.preventDefault(); if (!e.repeat) { h.used = false; h.key = e.key; takeOff(h, e.key); } });
+      el.addEventListener('keyup', (e) => { if (!isKey(e)) return; e.preventDefault(); const press = h.key === e.key && !h.used; h.key = null; letGo(e.key); if (press) touch(h, { detail: 0 }); });
       pen.append(el); hearts.push(h); label(h);
     }
     const fresh = !old.size;
-    field = { W, H, gap, reach: Math.max(gap * 1.6, big * 0.5 + gap * 0.7), core: (big + pip) * 0.46, box: [0, W > 600 ? 0 : 112, W, H], words: [...room.querySelectorAll('#back, nav button')].map((el) => { const r = el.getBoundingClientRect(); return body(r.x + r.width / 2, r.y + r.height / 2, r.width / 2 - 12, r.height / 2 - 10, pip * 0.5 + 62); }), pip };
+    field = { W, H, gap, reach: Math.max(gap * 1.6, big * 0.5 + gap * 0.7), core: (big + pip) * 0.46, box: [0, W > 600 ? 0 : Math.min(112, H * 0.2), W, H], words: [...room.querySelectorAll('#back, nav button')].map((el) => { const r = el.getBoundingClientRect(); return body(r.x + r.width / 2, r.y + r.height / 2, r.width / 2 - 12, r.height / 2 - 10, pip * 0.5 + 62); }), pip };
     if (fresh) scatter(...free()); // done before they are seen
     for (const h of hearts) h.d = Math.hypot(h.x - W / 2, h.y - H / 2);
+    kin = [...hearts];
     // Tab order runs from the great heart outwards.
     hearts.sort((a, b) => a.d - b.d).forEach((h) => pen.append(h.el));
     if (focused !== undefined) (hearts.find((h) => h.key === focused) ?? hearts[0]).el.focus({ preventScroll: true });
   }
 
-  let field = {};
+  let field = {}, kin = []; // the hearts in an order that never changes, for the recording
   // The hint at the top pushes hearts away while it shows.
   const toast = $('toast'), hint = { shown: 0, body: null };
   function heed(real) {
@@ -267,7 +269,7 @@ export async function createScene({ calm }) {
   const KEPT = ['x', 'y', 'vx', 'vy', 'turn', 'turnV', 'swell', 'swellV', 'warm', 'burn', 'fuel', 'fade', 'tapped', 'resting', 'airX', 'airY'], SPARK = ['x', 'y', 'vx', 'vy', 'age', 'dur', 'size', 'seed', 'kind'];
   const table = (list, keys) => { const out = new Float32Array(list.length * keys.length); list.forEach((x, i) => keys.forEach((k, j) => (out[i * keys.length + j] = x[k]))); return out; };
   const copy = (list) => list.map((x) => ({ ...x }));
-  const moment = () => ({ world: [level, levelV, goal, target, asked, mood, scroll, tear, wind, windV, hole.x, hole.y, hole.k, hole.now], hearts: table(hearts, KEPT), lit: hearts.map((h) => h.lit), embers: table(embers, SPARK), rises: copy(rises), blasts: copy(blasts), wells: copy(wells.filter((w) => !w.chase)), blast: Object.assign([...blast], { power: blast.power, at: blast.at }) });
+  const moment = () => ({ world: [level, levelV, goal, target, asked, mood, scroll, tear, wind, windV, hole.x, hole.y, hole.k, hole.now], W, H, hearts: table(kin, KEPT), lit: kin.map((h) => h.lit), embers: table(embers, SPARK), rises: copy(rises), blasts: copy(blasts), wells: copy(wells.filter((w) => !w.chase)), blast: Object.assign([...blast], { power: blast.power, at: blast.at }) });
   function rewind(real) {
     if (!frozen.back && !frozen.flow) return;
     if (past.start > time) { frozen.back = false; frozen.flow = 0; return; }
@@ -275,7 +277,7 @@ export async function createScene({ calm }) {
     frozen.flow = clamp(frozen.flow + (frozen.back ? real : -real) / 0.5); if (!frozen.flow) return;
     if (begin) {
       // Hearts moved by hand meanwhile glide back to where they were, and what was set going meanwhile never happens.
-      const [a] = past.at(time); hearts.forEach((h, i) => { h.pushes = []; h.offX = h.x - a.hearts[i * n]; h.offY = h.y - a.hearts[i * n + 1]; });
+      const [a] = past.at(time); kin.forEach((h, i) => { h.pushes = []; h.offX = h.x - (a.hearts[i * n] / a.W) * W; h.offY = h.y - (a.hearts[i * n + 1] / a.H) * H; });
       gl.bindVertexArray(flat); gl.disable(gl.BLEND); run(P.blend, T.back, { a: T.heat[0], b: T.heat[0], k: 0 }); frozen.fresh = 0; frozen.speed = 1.4;
       learn('back');
     }
@@ -285,18 +287,22 @@ export async function createScene({ calm }) {
     const [a, b, k, apart] = past.at(time);
     [level, levelV, goal, target, asked, mood, scroll, tear, wind, windV, hole.x, hole.y, hole.k, hole.now] = a.world.map((x, i) => mix(x, b.world[i], k));
     ({ rises, blasts, wells, blast } = { rises: copy(a.rises), blasts: copy(a.blasts), wells: copy(a.wells), blast: Object.assign([...a.blast], { power: a.blast.power, at: a.blast.at }) });
-    hearts.forEach((h, i) => {
+    // Recorded in a window of another size, places are stretched to this one.
+    const sx = W / a.W, sy = H / a.H; hole.x *= sx; hole.y *= sy; wells = wells.map((w) => (w.to.el ? { ...w, to: kin[w.to.key] } : w));
+    kin.forEach((h, i) => {
       if (h.main) return;
       KEPT.forEach((key, j) => { const x = a.hearts[i * n + j]; let y = b.hearts[i * n + j]; if (key === 'turn') y -= TAU * Math.round((y - x) / TAU); h[key] = mix(x, y, k); });
-      h.offX *= fade; h.offY *= fade; h.x += h.offX; h.y += h.offY; h.lost += Math.min(by, 1.4 * real);
+      h.offX *= fade; h.offY *= fade; h.x = h.x * sx + h.offX; h.y = h.y * sy + h.offY; h.lost += Math.min(by, 1.4 * real);
       if (h.lit !== a.lit[i]) { h.lit = a.lit[i]; label(h); }
     });
     embers = Array.from({ length: apart > 0.5 ? 0 : a.embers.length / SPARK.length }, (_, i) => Object.fromEntries(SPARK.map((key, j) => [key, a.embers[i * SPARK.length + j]])));
+    for (const p of embers) { p.x *= sx; p.y *= sy; }
+    feel.stale = true; // what the GPU was asked before this moment no longer holds
     past.show(time, T, T.back, step(frozen.fresh), W / H);
   }
   // The black hole. It opens where empty space is held, follows the pointer, and bursts when let go.
   const hole = { on: false, wait: 0, k: 0, now: 0, x: 0, y: 0, toX: 0, toY: 0 };
-  const openHole = (e) => { if (!calm.matches && !frozen.on) Object.assign(hole, { on: true, wait: 0.3, toX: e.clientX, toY: e.clientY }, hole.k ? {} : { x: e.clientX, y: e.clientY }); };
+  const openHole = (e) => { hole.burst = false; if (!calm.matches && !frozen.on && !hole.on) Object.assign(hole, { on: true, id: e.pointerId, wait: 0.3, toX: e.clientX, toY: e.clientY }, hole.k ? {} : { x: e.clientX, y: e.clientY }); };
   function shutHole() {
     const was = hole.on && hole.now > 0.02; hole.on = false; if (!was) return false;
     // Everything it had drawn in is flung out again.
@@ -320,16 +326,24 @@ export async function createScene({ calm }) {
   // Flight: a heart that is held leads laps around the middle and the rest chase it. The great heart, tied to
   // the middle, stops time instead.
   let flight = null;
-  const takeOff = (heart, wait) => { if (!calm.matches && !flight) flight = { heart, wait, t: 0 }; };
+  // A pointer or key is let go, or everything is (no id): whatever it was holding ends.
+  function letGo(id) {
+    const its = (x) => id === undefined || x === id;
+    for (const h of hearts) if (h.held && its(h.from.id)) release(h);
+    if (flight && its(flight.id)) land();
+    if (frozen.back && its(frozen.by)) frozen.back = false;
+    if (hole.on && its(hole.id)) hole.burst = shutHole();
+  }
+  const takeOff = (heart, id) => { if (!calm.matches && !flight) flight = { heart, id, wait: 0.35, t: 0 }; };
   function land() {
-    const flew = !!flight?.lead;
-    if (flew) { flight.lead.drag = null; flight.well.on = false; }
-    flight = null; return flew;
+    if (flight?.lead) { flight.lead.drag = null; flight.well.on = false; }
+    flight = null;
   }
   function soar(dt) {
     for (const w of wells) if (w.chase) { const c = w.chase; c.t = clamp(c.t + (c.on ? dt : -dt) / 0.8); c.now = step(c.t); }
     if (!flight || (flight.wait -= dt) > 0) return;
-    if (flight.heart.main) { if (frozen.on) frozen.back = true; else frozen.on = true; track.spent = true; flight = null; learn('stop'); return; }
+    flight.heart.used = true;
+    if (flight.heart.main) { if (frozen.on) { frozen.back = true; frozen.by = flight.id; } else frozen.on = true; flight = null; learn('stop'); return; }
     if (frozen.on) return;
     const middle = { x: W / 2, y: H * 0.46 }, wide = W * 0.35, high = H * 0.3;
     if (!flight.lead) {
@@ -483,6 +497,7 @@ export async function createScene({ calm }) {
       if (gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED) return;
       gl.deleteSync(fence); fence = null;
       gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pack); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, felt); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+      if (feel.stale) return;
       // Each reading vouches only for the time since the last one, and never for long, so one alone can't light a heart.
       const since = Math.min(0.15, (performance.now() - feel.last) / 1000); feel.last = performance.now();
       feel.asked.forEach((h, i) => {
@@ -494,7 +509,7 @@ export async function createScene({ calm }) {
       });
       return;
     }
-    feel.asked = hearts.slice(0, S.PROBES); feel.when = time;
+    feel.asked = hearts.slice(0, S.PROBES); feel.when = time; feel.stale = false;
     feel.asked.forEach((h, i) => spots.set([(h.x + h.ox) / W, 1 - (h.y + h.oy + (h.main ? h.size * 0.22 : 0)) / H, (h.size * 0.6) / W, (h.size * 0.6) / H], i * 4));
     gl.bindVertexArray(flat); gl.disable(gl.BLEND);
     run(P.probe, T.probe, { heat: T.heat[0], vel: T.vel[0], spot: spots, count: [1, 1, 1, 1] });
@@ -610,10 +625,10 @@ export async function createScene({ calm }) {
 
   /* ---------- Input ---------- */
   const track = (e) => {
-    hole.toX = e.clientX; hole.toY = e.clientY;
+    if (e.pointerId === hole.id) { hole.toX = e.clientX; hole.toY = e.clientY; }
     const ui = e.target.closest?.('.ui');
     const since = clamp((e.timeStamp - track.last) / 1000, 0.004, 0.05); track.last = e.timeStamp;
-    if (!calm.matches && e.type === 'pointermove') for (const h of hearts) if (h.held && !flight?.lead) { drag(h, e); if (h.drag) flight = null; }
+    if (!calm.matches && e.type === 'pointermove') for (const h of hearts) if (h.held && !h.used && h.from.id === e.pointerId) { drag(h, e); if (h.drag && flight?.heart === h) flight = null; }
     if (!ui && !calm.matches && e.type === 'pointermove') for (const h of hearts) if (!h.drag) {
       const x = e.clientX - h.x - h.ox, y = e.clientY - h.y - h.oy;
       brush(h, e.movementX || 0, e.movementY || 0, x, y, h.size, since);
@@ -627,18 +642,18 @@ export async function createScene({ calm }) {
   };
   track.last = 0;
   for (const t of ['pointermove', 'pointerdown', 'pointerup']) addEventListener(t, track, { passive: true });
-  for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => { for (const h of hearts) release(h); track.flew = land(); track.burst = shutHole(); frozen.back = false; });
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) addEventListener(t, (e) => letGo(e.pointerId));
   addEventListener('pointercancel', () => (mouse.on = false));
   document.documentElement.addEventListener('pointerleave', () => (mouse.on = false));
   feed.addEventListener('click', (e) => e.detail ? stoke(e.clientX, e.clientY) : stoke(W * mix(0.2, 0.8, Math.random()), H * 0.95));
   // Flames wander outside the feed button, and clicking them counts too.
-  addEventListener('keyup', () => { land(); frozen.back = false; }); addEventListener('blur', () => { land(); shutHole(); frozen.back = false; });
+  addEventListener('blur', () => letGo());
   room.addEventListener('pointerdown', (e) => { if (e.target === room) openHole(e); });
-  room.addEventListener('click', (e) => { if (e.target !== room || track.burst) return; const x = e.clientX, y = e.clientY; if (burningAt(x, y)) stoke(x, y); else { attract({ x, y, ox: 0, oy: 0 }); learn('dark'); } });
-  document.addEventListener('visibilitychange', () => { forgive(); spin(); });
+  room.addEventListener('click', (e) => { if (e.target !== room || hole.burst) return; const x = e.clientX, y = e.clientY; if (burningAt(x, y)) stoke(x, y); else { attract({ x, y, ox: 0, oy: 0 }); learn('dark'); } });
+  document.addEventListener('visibilitychange', () => { letGo(); forgive(); spin(); });
   addEventListener('resize', () => {
     if (place === 'home') { if (raf) resize(); return; }
-    hint.text = null; land(); // everything's place has changed
+    hint.text = null; letGo(); frozen.fresh = 1; // everything's place has changed
     // The great heart carries on from where it is on screen, even between pages, whose shared spot has moved too.
     const at = hearts[0] && spotOf(hearts[0]);
     resize(); fresh = 5;
