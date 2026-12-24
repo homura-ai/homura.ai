@@ -210,11 +210,11 @@ void main() {
   vec2 e = (q - .5) * ${HEART_ROOM.toFixed(2)} + .5, t = vec2(e.x, 1. - e.y);
   vec4 s = texture(u_shape, t);
   // One Gaussian blur of the heart's shape, times a gentle Gaussian around its middle: a single even slope.
-  vec2 mid = e - vec2(.5, .54);
+  vec2 mid = e - vec2(.5);
   float a = .95 * soft(u_aura, vec2(q.x, 1. - q.y)) * exp(-1.3 * dot(mid, mid)); // .95 is the opacity at the middle
   a *= 1. + (hash(gl_FragCoord.xy) - .5) * .012; // hides the 256 steps of the screen's own brightness
   if (u_solid > .5) {
-    float f = (t.y - .16) / mix(.6, .66, u_gradual); f = mix(clamp(f, 0., 1.), f, u_gradual); // every stripe lands where the heart is solid enough to show it
+    float f = (t.y - 0.226) / mix(.6, .66, u_gradual); f = mix(clamp(f, 0., 1.), f, u_gradual); // every stripe lands where the heart is solid enough to show it
     // Gradual: every colour spreads softly over its neighbours. Striped: each keeps to its own band.
     float spread = mix(.08, .62, u_gradual), g = mix(floor(f * float(u_n) * .999), f * float(u_n - 1), u_gradual), sum = 0.;
     vec3 dye = vec3(0.);
@@ -225,7 +225,7 @@ void main() {
   vec3 c = mix(vec3(.76, .43, 1.), vec3(1., .54, 1.), u_lit); c = min(c * (1. + .13 * u_beat), 1.);
   // A lit heart has flames inside it. They rise and tear like real ones, and die out well before its edge.
   if (u_lit > .001) {
-    float up = (e.y - .1) / .74, T = u_time * (1.25 + .3 * u_seed), id = u_seed * 71.;
+    float up = (e.y - 0.034) / .74, T = u_time * (1.25 + .3 * u_seed), id = u_seed * 71.;
     vec2 w = (e - .5) * u_fine;
     w.x += (noise(vec2(w.x * 2.2 + id, w.y * 2. - T * 1.3)) - .5) * .5 * up + (noise(vec2(w.x * 5. + id, w.y * 4.4 - T * 2.6)) - .5) * .16;
     float body = noise(vec2(w.x * 5.2 + id, w.y * 2.1 - T * 1.55)) * .62 + noise(vec2(w.x * 11. - id, w.y * 4.6 - T * 2.9)) * .38;
@@ -240,7 +240,7 @@ void main() {
   // The glyph is the same light, only paler: soft-edged like the heart, and melting into it as it thins outwards.
   float ink = s.g;
   // The glyph thins outwards more steeply than the heart, down to half of itself at the stroke tips.
-  vec2 hub = e - vec2(.5, .532);
+  vec2 hub = e - vec2(.5);
   float melt = .5 + .5 / (1. + exp((dot(hub, hub) - .023) / .0036));
   vec3 pale = mix(c, vec3(1., .985, 1.), .94);
   c = mix(c, pale, (1. - (1. - ink) * exp(-s.b * 1.1)) * melt * u_glyph);

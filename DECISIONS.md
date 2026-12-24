@@ -14,3 +14,4 @@
 - Everything that fades or moves follows curves that are continuous in every derivative. Exceptions: stripe mode, letter shapes, and the fluid simulation's own forces.
 - The 炎 fades from its middle more steeply than the heart, to 50% at the stroke tips. Its size and position are in `glyph` (`src/heartform.js`). Change the fade: `melt` in `HEART_FS` (`src/shaders.js`), then rerun `tools/bake-heart.mjs`.
 - The hearts are light, not objects: fire passes straight through them and they add to it (`ONE_MINUS_SRC_COLOR` in `render`). Lit hearts have flames inside them that die out before the edge (`HEART_FS`).
+- Hearts are placed, turned and scaled around their centre of mass, which is (50, 50) in `src/heart.mjs`. Their springs barely overshoot: change the damping in `settle` (`src/motion.js`).

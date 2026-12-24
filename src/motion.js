@@ -19,9 +19,9 @@ export function settle(h, dt) {
     h.vx += p.x * part; h.vy += p.y * part; h.turnV += p.turn * part; h.swellV += p.swell * part;
   }
   if (h.pushes.length) h.pushes = h.pushes.filter((p) => p.t < 0.14);
-  h.vx += (-h.ox * 120 - h.vx * 7) * dt; h.vy += (-h.oy * 120 - h.vy * 7) * dt; h.ox += h.vx * dt; h.oy += h.vy * dt;
-  h.turnV += (-h.turn * 90 - h.turnV * 5) * dt; h.turn += h.turnV * dt;
-  h.swellV += (-h.swell * 170 - h.swellV * 8) * dt; h.swell += h.swellV * dt;
+  h.vx += (-h.ox * 120 - h.vx * 17) * dt; h.vy += (-h.oy * 120 - h.vy * 17) * dt; h.ox += h.vx * dt; h.oy += h.vy * dt;
+  h.turnV += (-h.turn * 90 - h.turnV * 15) * dt; h.turn += h.turnV * dt;
+  h.swellV += (-h.swell * 170 - h.swellV * 20) * dt; h.swell += h.swellV * dt;
 }
 // Lets one drawing of a heart carry on the movement of another.
 export const inherit = (to, from) => { for (const k in loose()) to[k] = k === 'pushes' ? from[k].map((p) => ({ ...p })) : from[k]; };
