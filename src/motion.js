@@ -5,8 +5,11 @@ const level = (x, most) => most * Math.tanh(x / most); // follows x at first, th
 // Rises from 0 to 1 with every derivative continuous, including where it starts and stops.
 export const step = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : 1 / (1 + Math.exp(1 / x - 1 / (1 - x))));
 
+// Full turns made by any heart, and who wants to hear of them.
+export const turns = { full: 0, heard: null };
+
 // A heart on springs. Pushes act over a seventh of a second instead of all at once, so nothing starts with a jerk.
-export const loose = () => ({ ox: 0, oy: 0, vx: 0, vy: 0, turn: 0, turnV: 0, swell: 0, swellV: 0, pushes: [] });
+export const loose = () => ({ ox: 0, oy: 0, vx: 0, vy: 0, turn: 0, turnV: 0, wound: 0, swell: 0, swellV: 0, pushes: [] });
 export const shove = (h, x, y, turn = 0, swell = 0) => h.pushes.push({ x, y, turn, swell, t: 0 });
 // Knocked away from a click at (dx, dy) from the pointer to the heart's middle.
 export function knock(h, dx, dy, size) {
@@ -35,6 +38,7 @@ export function settle(h, dt) {
   h.vx += (-h.ox * 20 - h.vx * 9) * dt; h.vy += (-h.oy * 20 - h.vy * 9) * dt; h.ox += h.vx * dt; h.oy += h.vy * dt;
   const drag = 0.3 + 0.45 * (1 + Math.cos(h.turn)) * Math.exp(-((h.turnV / 0.9) ** 2)); // more when slow and nearly upright, so it comes to rest
   h.turnV += (-Math.sin(h.turn) * 1.1 - h.turnV * drag) * dt; h.turn += h.turnV * dt; h.turn -= TAU * Math.round(h.turn / TAU);
+  h.wound += h.turnV * dt; if (Math.abs(h.wound) >= TAU) { h.wound = 0; turns.full++; turns.heard?.(); }
   h.swellV += (-h.swell * 30 - h.swellV * 11) * dt; h.swell += h.swellV * dt;
 }
 // Lets one drawing of a heart carry on the movement of another.

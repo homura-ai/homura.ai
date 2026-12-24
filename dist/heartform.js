@@ -8,11 +8,11 @@ function paint(size, draw) {
   g.scale(size / 108, size / 108); g.translate(4, 4); draw(g, size);
   return g.getImageData(0, 0, size, size).data;
 }
-// Centred on its ink, at the heart's centre of mass.
+// Centred on its ink, a little below the heart's centre of mass, where it looks centred under the notch.
 const glyph = (g) => {
-  g.fillStyle = '#fff'; g.font = '40px Boku, serif'; g.textAlign = 'left';
+  g.fillStyle = '#fff'; g.font = '33px Boku, serif'; g.textAlign = 'left';
   const m = g.measureText('炎');
-  g.fillText('炎', 50 + (m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 2, 50 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
+  g.fillText('炎', 50 + (m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 2, 53.5 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
 };
 
 // A true Gaussian blur of an image's alpha, as values from 0 to 1.
@@ -24,6 +24,7 @@ function blur(px, size, sigma) {
   return out;
 }
 
+const FADE = 0.97; // where the fade is steepest, as a share of the way to the outline
 export function heartTextures(gl) {
   gl.getExtension('EXT_color_buffer_float'); // needed to build mipmaps of the surface
   const S = 512, out = new Uint8Array(S * S * 4);
@@ -37,13 +38,26 @@ export function heartTextures(gl) {
     gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     return t;
   };
-  // The heart as light: its shape under one Gaussian blur.
-  const A = 256, k = A / 108 / HEART_ROOM, solid = paint(A, (g) => { g.setTransform(k, 0, 0, k, A / 2, A / 2); g.translate(-50, -50); g.fill(new Path2D(HEART)); });
-  const glow = new Float32Array(A * A * 4).fill(1);
-  blur(solid, A, (0.035 * A) / HEART_ROOM).forEach((x, i) => (glow[i * 4] = x));
+  // The heart as light: solid in the middle, fading outwards through ever larger hearts. `rho` says which of those
+  // concentric hearts a point is on: 0 at the centre, 1 on the outline. A slight blur rounds the crease that the notch
+  // and the tip would leave.
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path'); path.setAttribute('d', HEART);
+  const far = path.getTotalLength(), line = Array.from({ length: 1600 }, (_, i) => { const p = path.getPointAtLength((i / 1600) * far); return [(p.x - 50) / 108, (p.y - 50) / 108]; });
+  const TURN = 1440, reach = new Float32Array(TURN);
+  line.forEach(([x, y], i) => {
+    const [u, v] = line[(i + 1) % line.length];
+    for (let k = 0; k < 8; k++) { const X = x + ((u - x) * k) / 8, Y = y + ((v - y) * k) / 8, a = Math.floor(((Math.atan2(Y, X) / Math.PI + 1) / 2) * TURN) % TURN; reach[a] = Math.max(reach[a], Math.hypot(X, Y)); }
+  });
+  for (let a = 0; a < TURN; a++) if (!reach[a]) reach[a] = reach[(a + TURN - 1) % TURN];
+  const A = 256, solid = new Float32Array(A * A * 4), glow = new Float32Array(A * A * 4).fill(1);
+  for (let y = 0; y < A; y++) for (let x = 0; x < A; x++) {
+    const X = ((x + 0.5) / A - 0.5) * HEART_ROOM, Y = ((y + 0.5) / A - 0.5) * HEART_ROOM;
+    const rho = Math.hypot(X, Y) / reach[Math.floor(((Math.atan2(Y, X) / Math.PI + 1) / 2) * TURN) % TURN];
+    solid[(y * A + x) * 4 + 3] = 255 * Math.exp(-((rho / FADE) ** 5));
+  }
+  blur(solid, A, (0.03 * A) / HEART_ROOM).forEach((x, i) => (glow[i * 4] = x));
   // Distance to the outline over a square three hearts wide, blurred so its corners become curves.
-  const D = 192, path = document.createElementNS('http://www.w3.org/2000/svg', 'path'); path.setAttribute('d', HEART);
-  const far = path.getTotalLength(), line = Array.from({ length: 400 }, (_, i) => { const p = path.getPointAtLength((i / 400) * far); return [(p.x - 50) / 108, (p.y - 50) / 108]; });
+  const D = 192;
   const inside = paint(D, (g) => { const z = D / 108 / 3; g.setTransform(z, 0, 0, z, D / 2, D / 2); g.translate(-50, -50); g.fill(new Path2D(HEART)); }), gap = new Float32Array(D * D * 4);
   for (let y = 0; y < D; y++) for (let x = 0; x < D; x++) {
     const X = ((x + 0.5) / D - 0.5) * 3, Y = ((y + 0.5) / D - 0.5) * 3, i = (y * D + x) * 4; let best = 9;

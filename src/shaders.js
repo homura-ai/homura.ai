@@ -95,7 +95,7 @@ export const SHARPEN = `${HEAD}${NOISE}
 uniform sampler2D u_vel, u_src, u_fwd, u_back, u_emit; uniform vec4 u_cool, u_keep; uniform float u_dt, u_aspect, u_level, u_time; uniform vec2 u_px;
 void main() {
   vec2 k = u_dt / vec2(u_aspect, 1.), at = v - k * texture(u_vel, v - .5 * k * texture(u_vel, v).xy).xy;
-  vec4 c = texture(u_fwd, v) + vec4(.5, .5, .2, .2) * (texture(u_src, v) - texture(u_back, v));
+  vec4 c = texture(u_fwd, v) + vec4(.3, .3, .2, .2) * (texture(u_src, v) - texture(u_back, v));
   vec2 g = (floor(at / u_px - .5) + .5) * u_px;
   vec4 a = texture(u_src, g), b = texture(u_src, g + vec2(u_px.x, 0.)), d = texture(u_src, g + vec2(0., u_px.y)), e = texture(u_src, g + u_px);
   c = clamp(c, min(min(a, b), min(d, e)), max(max(a, b), max(d, e)));
@@ -107,15 +107,15 @@ void main() {
   cool *= .3 + 3.2 * gap * gap;
   c = max(c - u_dt * (cool * (.55 + .45 * c) + 4. * max(c - .95, 0.)), 0.);
   vec4 fresh = texture(u_emit, v);
-  // Hearts burn continuously while the air moves, so spread their flame along the path travelled during this step.
+  // Everything burns continuously while the air moves, so spread each source along the path travelled during this step.
   // Otherwise fast air would leave a separate print of the source every step.
-  vec2 trail = vec2(0.); for (int i = 0; i < 12; i++) trail += texture(u_emit, mix(v, at, (float(i) + hash(gl_FragCoord.xy + u_time)) / 12.)).zw;
-  fresh.zw = trail / 12.; o = max(c, fresh);
+  vec4 trail = vec4(0.); for (int i = 0; i < 12; i++) trail += texture(u_emit, mix(v, at, (float(i) + hash(gl_FragCoord.xy + u_time)) / 12.));
+  fresh = trail / 12.; o = max(c, fresh);
   // The hearts' and cursor's flames have no contour: they spread a little as they travel and lose a share of their
   // heat rather than a fixed amount, so they thin out forever instead of stopping, at their root as much as their tip.
   vec2 near = vec2(0.); for (int i = 0; i < 8; i++) { float w = float(i) * .7854; near += texture(u_src, at + vec2(cos(w), sin(w)) * u_px * 2.2).zw; }
   vec2 soft = mix(texture(u_fwd, v).zw, near / 8., 1. - exp(-u_dt * 34.));
-  o.zw = soft * exp(-u_dt * cool.zw) + trail / 12. * (1. - exp(-u_dt * 13.)) * .62;
+  o.zw = soft * exp(-u_dt * cool.zw) + fresh.zw * (1. - exp(-u_dt * 13.)) * .62;
   // Where the two fires meet they share their heat rather than adding it up.
   o.xy *= max(c.x + c.y, fresh.x + fresh.y) / max(o.x + o.y, 1e-4);
   o *= u_keep; // the home page has only the cursor's flame
@@ -242,9 +242,9 @@ vec3 flag(vec3 dye[7], int n, float y) {
 void main() {
   vec2 e = (q - .5) * ${HEART_ROOM.toFixed(2)} + .5, t = vec2(e.x, 1. - e.y);
   vec4 s = texture(u_shape, t);
-  // One Gaussian blur of the heart's shape, times a gentle Gaussian around its middle: a single even slope.
+  // Solid in the middle, then fading outwards along the heart's own shape.
   vec2 mid = e - vec2(.5);
-  float a = soft(u_aura, vec2(q.x, 1. - q.y)) * exp(-.5 * dot(mid, mid)); // solid at the middle
+  float a = soft(u_aura, vec2(q.x, 1. - q.y));
   a *= 1. + (hash(gl_FragCoord.xy) - .5) * .012; // hides the 256 steps of the screen's own brightness
   if (u_solid > .5) {
     vec3 dye = mix(flag(u_dye, u_n, t.y), flag(u_next, u_m, t.y), u_turned);
@@ -258,8 +258,8 @@ void main() {
   // The glyph is the same light, only paler: soft-edged like the heart, and melting into it as it thins outwards.
   float ink = s.g;
   // The glyph thins outwards more steeply than the heart, down to half of itself at the stroke tips.
-  vec2 hub = e - vec2(.5);
-  float melt = .5 + .5 / (1. + exp((dot(hub, hub) - .023) / .0036));
+  vec2 hub = e - vec2(.5, .4676);
+  float melt = .5 + .5 / (1. + exp((dot(hub, hub) - .0157) / .0025));
   vec3 pale = mix(c, vec3(1., .985, 1.), .94);
   c = mix(c, pale, (1. - (1. - ink) * exp(-s.b * 1.1)) * melt * u_glyph);
   o = vec4(c * a, a * (1. - u_clear)); // u_clear is how much of the fire behind shows through
@@ -278,12 +278,14 @@ void main() {
 // The scene shows only through a burning heart-shaped hole; the other page is underneath. Red, green and blue
 // are the light of the burning edge, alpha is how much of the scene remains.
 export const BURN = `${HEAD}${NOISE}${SOFT}
-uniform sampler2D u_edge; uniform float u_t, u_time; uniform vec2 u_res, u_at; uniform float u_from, u_to;
+uniform sampler2D u_edge; uniform float u_t, u_time, u_turn; uniform vec2 u_res, u_at; uniform float u_from, u_to;
 // Distance to the hearts' own outline, with its tip and notch rounded into curves.
 float heart(vec2 p) { vec2 q = clamp(p, -1.45, 1.45); return soft(u_edge, vec2(q.x, -q.y) / 3. + .5) + length(p - q); }
 void main() {
   // Grows by the same proportion every moment, so opening and closing are exact mirrors of each other.
-  vec2 px = v * u_res - u_at; float size = u_from * pow(u_to / u_from, u_t);
+  vec2 px = v * u_res - u_at; float c0 = cos(u_turn), s0 = sin(u_turn);
+  px = vec2(px.x * c0 - px.y * s0, px.x * s0 + px.y * c0); // the ring turns with the heart
+  float size = u_from * pow(u_to / u_from, u_t);
   float d = heart(px / size) * size, glow = size * .05;
   d += (noise(px / (size * .42) + vec2(0., -u_time * .45)) - .5) * size * .07 * ease(u_t / .5);
   // The edge is a glow like the hearts' own, and it is fully transparent at its smallest, which is still outside the heart.
