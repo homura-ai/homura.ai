@@ -170,19 +170,19 @@ void main() {
     float a = smoothstep(.2, .8, texture(u_shape, t).r) * step(max(abs(e.x - .5), abs(e.y - .5)), .5);
     o = vec4(tone(c), 1.) * a; return;
   }
-  // The shape wavers like something seen through heat, more at its fringe than its heart.
+  // The heart keeps its true shape; only the glow around it wavers.
   vec2 w = vec2(noise(e * 2.6 + id + vec2(0., -u_time * .3)), noise(e * 3.2 + id + vec2(19., -u_time * .26))) - .5;
-  vec2 a = texture(u_aura, vec2(q.x, 1. - q.y) + w * .035).rg * border;
-  vec2 far = texture(u_aura, vec2(q.x, 1. - q.y) + w * .11).rg * border;
+  vec2 a = texture(u_aura, vec2(q.x, 1. - q.y)).rg * border;
+  vec2 far = texture(u_aura, vec2(q.x, 1. - q.y) + w * .06).rg * border;
   float mist = fbm((e - .5) * 2.2 + w * .8 + id + vec2(0., -u_time * .17));
-  float core = a.r * a.r * (.62 + .6 * mist), halo = far.g * (.55 + .75 * mist);
+  float core = smoothstep(.05, .95, a.r) * (.82 + .28 * mist), halo = far.g * (.55 + .75 * mist);
   vec3 base = u_dye[0], pale = mix(base, vec3(.6, .3, 1.), .55);
   // Colour drifts between blue-violet and rose, so no two parts are quite the same.
-  vec3 hue = mix(vec3(.12, .03, .95), vec3(.45, .05, .8), smoothstep(.3, .7, noise(e * 1.9 + id + u_time * .07) + (e.y - .5) * .25));
-  float glow = 1. + .45 * u_beat + .55 * u_lit;
+  vec3 hue = mix(vec3(.12, .03, .95), vec3(.24, .03, .85), smoothstep(.3, .7, noise(e * 1.9 + id + u_time * .07) + (e.y - .5) * .25));
+  float glow = 1. + .7 * u_beat + .55 * u_lit;
   vec3 body = mix(mix(base, hue, .55), pale, core * core * (.3 + .45 * u_lit)) * glow * .95;
   body += (texture(u_b1, v).rgb * .04 + texture(u_b2, v).rgb * .08) * core;
-  float veil = clamp(core * .92 + halo * (.36 + .12 * u_beat), 0., 1.);
+  float veil = clamp(core * .92 + halo * (.3 + .34 * u_beat), 0., 1.);
   vec4 s = texture(u_shape, t); float ink = s.g * u_glyph, shine = s.b * u_glyph * (.4 + .35 * u_beat);
   vec3 c = tone(body) * veil + tone(vec3(.6, .35, 1.)) * shine * .5 * (1. - ink);
   o = vec4(mix(c, vec3(1., .98, 1.), ink * .96), mix(veil * .7, 1., ink));

@@ -24,7 +24,7 @@ export async function bakeHeart(size) {
   const c = document.createElement('canvas'); c.width = c.height = size;
   const gl = c.getContext('webgl2', { preserveDrawingBuffer: true, antialias: false }), dark = surface(gl, 1, 1, gl.RGBA8), t = heartTextures(gl);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, size, size); gl.bindVertexArray(gl.createVertexArray());
-  program(gl, S.QUAD_VS, S.HEART_FS).set({ ...t, b1: dark, b2: dark, res: [size, size], box: [size / 2, size / 2, size, size], turn: 0, dye: HEART_DYE, n: 1, glyph: 1, lit: 0, beat: 0.2, time: 26, solid: 0, aspect: 1 });
+  program(gl, S.QUAD_VS, S.HEART_FS).set({ ...t, b1: dark, b2: dark, res: [size, size], box: [size / 2, size / 2, size, size], turn: 0, dye: HEART_DYE, n: 1, glyph: 1, lit: 0, beat: 0.35, time: 26, solid: 0, aspect: 1 });
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   return c.toDataURL('image/webp', 0.92);
 }
@@ -143,11 +143,8 @@ export async function createScene({ calm }) {
   function ember(x, y, kind, vx = 0, vy = -100) {
     if (embers.length < EMBERS) embers.push({ x, y, kind, vx, vy, age: 0, dur: mix(0.8, 2.8, Math.random()), size: mix(1.3, 3.6, Math.random() ** 2), seed: Math.random() * 99 });
   }
-  const pulseAt = (t) => {
-    if (calm.matches) return 0;
-    const p = (((t % PERIOD) + PERIOD) % PERIOD) / PERIOD;
-    return Math.exp(-(((p - 0.1) / 0.055) ** 2)) + 0.55 * Math.exp(-(((p - 0.32) / 0.07) ** 2));
-  };
+  // One smooth swell of light per beat, 72 a minute. It never changes a heart's size.
+  const pulseAt = (t) => (calm.matches ? 0.3 : (0.5 - 0.5 * Math.cos((t / PERIOD) * TAU)) ** 1.6);
 
   function update(dt) {
     time += dt;
@@ -170,7 +167,7 @@ export async function createScene({ calm }) {
       h.turnV += (-h.turn * 90 - h.turnV * 5) * dt; h.turn += h.turnV * dt;
       h.kick *= Math.exp(-dt * 5);
       h.beat = pulseAt(pageTime() - h.d / 2600);
-      h.pulse = Math.max(0, h.pop) * (1 + 0.075 * h.beat + 0.13 * h.kick);
+      h.pulse = Math.max(0, h.pop);
       if (h.lit && Math.random() < dt * (h.main ? 7 : 0.7)) ember(h.x + (Math.random() - 0.5) * h.size * 0.8, h.y - h.size * 0.45, 2, (Math.random() - 0.5) * 50);
     }
     if (level > 0.03 && Math.random() < dt * (10 + level * 60)) ember(Math.random() * W, H * (1 - level * Math.random() * 0.8), Math.random() < 0.5 ? 0 : 1, (Math.random() - 0.5) * 60, -mix(60, 200, Math.random()) - level * 160);
@@ -242,7 +239,7 @@ export async function createScene({ calm }) {
       P.ember.set({ res, dpr, ink }); gl.drawArrays(gl.POINTS, 0, embers.length);
       gl.bindVertexArray(flat); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     }
-    const cs = cursorSize() * (1 + 0.08 * pulseAt(pageTime()));
+    const cs = cursorSize();
     if (cs > 3) quad(P.heart, { ...lit, box: [mouse.x, mouse.y, cs * room, cs * room], solid: 1, turn: clamp(mouse.vx * 0.0003, -0.5, 0.5), dye: flag.flatMap(rgb), n: flag.length, glyph: 0, lit: 0.5, beat: 0 });
   }
 

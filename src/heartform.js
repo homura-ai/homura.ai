@@ -39,7 +39,7 @@ export function heartTextures(gl) {
   };
   // The heart as light: a softly blurred copy (red) and a wide glow (green), with no hard shape in either.
   const A = 256, glow = new Uint8Array(A * A * 4);
-  [0.045, 0.2].forEach((blur, channel) => {
+  [0.026, 0.2].forEach((blur, channel) => {
     const soft = document.createElement('canvas'); soft.width = soft.height = A;
     const g = soft.getContext('2d', { willReadFrequently: true }), k = A / 108 / HEART_ROOM;
     // Drawn off-canvas, so only its shadow lands here.
