@@ -6,6 +6,12 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const TITLES = { home: 'Homura', enter: 'Homura 炎' };
 let scene, loading, busy = false;
 
+// The hearts keep the visitor's color on every page.
+try {
+  const { heart } = JSON.parse(localStorage.getItem('homura-fire'));
+  if (/^rgb\(\d+ \d+ \d+\)$/.test(heart)) document.documentElement.style.setProperty('--heart', heart);
+} catch {}
+
 const load = () => (loading ??= import('./fire.js').then((m) => m.createScene({ calm })).then((s) => (scene = s)));
 
 // Both pages' hearts beat on one clock, so nothing jumps when one takes over from the other.
@@ -21,10 +27,11 @@ async function go(view, push = true) {
   body.dataset.moving = view;
   sync();
   const box = $('gate').getBoundingClientRect();
-  if (view === 'enter') { scene.start(box, home); await scene.pass(1, box); }
-  else { await scene.pass(-1, box); inherit(home, scene.great); wake(); scene.stop(); }
+  if (view === 'enter') { scene.start(box, home, parseFloat(getComputedStyle($('gate')).filter.slice(11)) || 1); await scene.pass(1, box); }
+  else { await scene.pass(-1, box); inherit(home, scene.great); wake(); scene.rest(); }
   body.dataset.view = view;
   delete body.dataset.moving;
+  delete body.dataset.fresh;
   document.title = TITLES[view];
   busy = false;
   const want = location.pathname.startsWith('/enter') ? 'enter' : 'home';
@@ -58,7 +65,7 @@ function arm() {
   idle = setTimeout(() => {
     if (busy) return;
     const verb = matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click';
-    toast.textContent = !scene?.running ? `The heart is waiting. ${verb} it.`
+    toast.textContent = body.dataset.view === 'home' ? `The heart is waiting. ${verb} it.`
       : scene.heartLit ? `The fire is hungry. ${verb} it.` : `The heart is still cold. ${verb} the fire.`;
     toast.classList.add('on');
   }, 15000);
@@ -66,6 +73,6 @@ function arm() {
 for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { hush(); arm(); });
 
 if (body.dataset.view === 'enter') load().then((s) => s.start());
-else (window.requestIdleCallback ?? setTimeout)(() => load());
+else (window.requestIdleCallback ?? setTimeout)(() => load().then((s) => { if (!busy && body.dataset.view === 'home') s.rest(); }));
 arm();
 sync();

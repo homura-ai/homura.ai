@@ -30,6 +30,13 @@ const RAMP = `vec3 ramp(vec3 c[4], float h) {
   float a = sm(.0, .5, h);
   return k * (a * a * (.55 + .95 * h));
 }`;
+const VEIL = `
+// The same light without an edge: one hue that only grows fainter as the heat falls.
+vec3 veil(vec3 c[4], float h) {
+  vec3 k = mix(mix(c[0], c[1], .75), c[2], ease((h - .25) / 1.2)); k = mix(k, c[3], ease((h - .9) / 1.3));
+  k = max(mix(vec3(dot(k, vec3(.25, .6, .15))), k, 1.3), 0.); // faint light looks grey unless its colour is stronger
+  return k * 2.5 * h * h / (h + .3);
+}`;
 
 export const SCREEN_VS = `#version 300 es
 out vec2 v; void main() { v = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.; gl_Position = vec4(v * 2. - 1., 0., 1.); }`;
@@ -85,7 +92,7 @@ void main() {
 }`;
 // MacCormack step: advect forward, back, and correct the blur, so the flames keep their fine edges.
 export const SHARPEN = `${HEAD}${NOISE}
-uniform sampler2D u_vel, u_src, u_fwd, u_back, u_emit; uniform vec4 u_cool; uniform float u_dt, u_aspect, u_level, u_time; uniform vec2 u_px;
+uniform sampler2D u_vel, u_src, u_fwd, u_back, u_emit; uniform vec4 u_cool, u_keep; uniform float u_dt, u_aspect, u_level, u_time; uniform vec2 u_px;
 void main() {
   vec2 k = u_dt / vec2(u_aspect, 1.), at = v - k * texture(u_vel, v - .5 * k * texture(u_vel, v).xy).xy;
   vec4 c = texture(u_fwd, v) + vec4(.5, .5, .2, .2) * (texture(u_src, v) - texture(u_back, v));
@@ -111,6 +118,7 @@ void main() {
   o.zw = soft * exp(-u_dt * cool.zw) + trail / 12. * (1. - exp(-u_dt * 13.)) * .62;
   // Where the two fires meet they share their heat rather than adding it up.
   o.xy *= max(c.x + c.y, fresh.x + fresh.y) / max(o.x + o.y, 1e-4);
+  o *= u_keep; // the home page has only the cursor's flame
 }`;
 export const FORCE = `${HEAD}${NOISE}
 uniform sampler2D u_vel, u_heat; uniform float u_dt, u_aspect, u_time, u_wind, u_level; uniform vec2 u_px;
@@ -173,14 +181,8 @@ void main() {
 
 // Heat to light. Palettes run from the cool edge to the hot core, in linear colour.
 export const GLOW = `${HEAD}${NOISE}
-uniform sampler2D u_heat, u_vel; uniform vec3 u_one[4], u_two[4], u_vio[4], u_vio2[4]; uniform vec2 u_hand; uniform float u_aspect, u_time, u_level, u_gradual;
-${RAMP}
-// The same light without an edge: one hue that only grows fainter as the heat falls.
-vec3 veil(vec3 c[4], float h) {
-  vec3 k = mix(mix(c[0], c[1], .75), c[2], ease((h - .25) / 1.2)); k = mix(k, c[3], ease((h - .9) / 1.3));
-  k = max(mix(vec3(dot(k, vec3(.25, .6, .15))), k, 1.3), 0.); // faint light looks grey unless its colour is stronger
-  return k * 2.5 * h * h / (h + .3);
-}
+uniform sampler2D u_heat, u_vel; uniform vec3 u_one[4], u_two[4], u_vio[4], u_vio2[4]; uniform float u_aspect, u_time, u_level, u_gradual;
+${RAMP}${VEIL}
 void main() {
   vec4 h = texture(u_heat, v); vec2 u = texture(u_vel, v).xy;
   // Thin bright sheets inside the flames, leaning with the flow and rising with it.
@@ -194,9 +196,16 @@ void main() {
   s = mix(sm(.4, .6, s), s, u_gradual); // stripes, or one fire shading into the other
   vec3 c = mix(ramp(u_one, fire), ramp(u_two, fire), s) 
     + mix(veil(u_vio, h.z), veil(u_vio2, h.z), sm(.05, .95, noise(vec2(v.x * u_aspect * 13., (v.y - u_time * .16) * 5.))));
-  float t = sm(.35, .65, .5 + (v.x - u_hand.x) * u_aspect * 9. + .9 * (noise(vec2(v.x * u_aspect, v.y - u_time * .3) * 14.) - .5));
-  c += mix(veil(u_one, h.w), veil(u_two, h.w), t);
   o = vec4(c, 1.);
+}`;
+// The cursor's flame, drawn over whatever page is showing.
+export const HAND = `${HEAD}${NOISE}${TONE}${VEIL}
+uniform sampler2D u_heat; uniform vec3 u_one[4], u_two[4]; uniform vec2 u_hand; uniform float u_aspect, u_time;
+void main() {
+  float h = texture(u_heat, v).w * .8;
+  float t = sm(.2, .8, .5 + (v.x - u_hand.x) * u_aspect * 8. + .9 * (noise(vec2(v.x * u_aspect, v.y - u_time * .3) * 14.) - .5));
+  vec3 c = tone(mix(veil(u_one, h), veil(u_two, h), t));
+  o = vec4(c, max(c.r, max(c.g, c.b)) * .6);
 }`;
 export const SHRINK = `${HEAD}
 uniform sampler2D u_src; uniform vec2 u_px;
@@ -221,7 +230,7 @@ void main() {
 // the same shape and fade, wearing the fire's colours.
 export const HEART_ROOM = 2; // the quad is this much wider than the heart, to hold the fade
 export const HEART_FS = `${HEAD.replace('in vec2 v;', 'in vec2 v; in vec2 q;')}${NOISE}${TONE}${SOFT}
-uniform sampler2D u_shape, u_aura; uniform vec3 u_dye[7]; uniform int u_n; uniform float u_glyph, u_lit, u_beat, u_solid, u_gradual, u_clear; uniform vec3 u_vio[4];
+uniform sampler2D u_shape, u_aura; uniform vec3 u_dye[7]; uniform int u_n; uniform float u_glyph, u_lit, u_beat, u_solid, u_gradual, u_clear, u_fade; uniform vec3 u_vio[4], u_rest;
 void main() {
   vec2 e = (q - .5) * ${HEART_ROOM.toFixed(2)} + .5, t = vec2(e.x, 1. - e.y);
   vec4 s = texture(u_shape, t);
@@ -236,10 +245,10 @@ void main() {
     vec3 dye = vec3(0.);
     for (int i = 0; i < u_n; i++) { float k = (g - float(i)) / spread, w = exp(-.5 * k * k); dye += u_dye[i] * w; sum += w; }
     dye /= sum;
-    o = vec4(pow(dye, vec3(1. / 2.2)), 1.) * a; return;
+    o = vec4(pow(dye, vec3(1. / 2.2)), 1.) * a * u_fade; return;
   }
-  // Unlit hearts are purple. A lit one wears its own fire's colours.
-  vec3 c = mix(vec3(.76, .43, 1.), pow(u_vio[2], vec3(1. / 2.2)), u_lit); c = min(c * (1. + .13 * u_beat), 1.);
+  // Hearts wear their own fire's colours: a calm one at rest, a brighter one when lit.
+  vec3 c = mix(u_rest, pow(u_vio[2], vec3(1. / 2.2)), u_lit); c = min(c * (1. + .13 * u_beat), 1.);
   // A lit heart deepens in the middle, so the flame burning through it stands out.
   c = mix(c, pow(u_vio[1], vec3(1. / 2.2)) * .86, a * a * .8 * u_lit);
 
@@ -277,8 +286,8 @@ void main() {
   // The edge is a glow like the hearts' own, and it is fully transparent at its smallest, which is still outside the heart.
   float light = ease(u_t / .16) * ease((1. - u_t) / .15), scene = ease(u_t / .16);
   float hole = 1. / (1. + exp(clamp(d / glow * 4., -40., 40.)));
-  // One violet glow with a single falloff, and a hair-thin white line where it peaks.
-  float halo = exp(1. - sqrt(1. + d * d / (glow * glow * 1.6))), line = exp(-d * d / (glow * glow * .03));
-  vec3 ring = 1. - (1. - vec3(.5, .2, 1.) * halo) * (1. - .95 * line);
+  // The ring's light is one sharp peak, like a pointed bell curve: white at the very tip, violet down its long sides.
+  float x = d / glow, peak = exp(.05 - sqrt(x * x * .8 + .0025)), tip = pow(peak, 22.);
+  vec3 ring = 1. - exp(-(vec3(.62, .2, 1.5) * peak * peak + vec3(.3, .1, .75) * peak + 3.2 * tip));
   o = vec4(ring * light, hole * scene);
 }`;

@@ -8,5 +8,5 @@ Static site, no dependencies. `node build.mjs` writes it to `dist/`; `node build
 - `src/motion.js`: the springs and easing both pages share
 - `src/shaders.js`: all shaders; `src/gl.js`: WebGL2 helpers
 - `src/heart.mjs`, `src/heartform.js`: the heart's shape and the textures made from it
-- `tools/bake-heart.mjs`: renders `public/heart.webp`, the home page heart, from the live shader. Run it after changing how hearts look, then build again.
+- `tools/bake-heart.mjs`: renders the home page heart (`public/heart-light.webp` and `public/heart-glyph.webp`) from the live shader. CSS tints it with the visitor's color. Run it after changing how hearts look, then build again.
 

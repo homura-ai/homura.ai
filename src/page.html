@@ -13,25 +13,27 @@
 <meta name="theme-color" content="#000000">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="preload" href="/fonts/eagle.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css">
+<link rel="preload" href="/fonts/cormorant.woff2" as="font" type="font/woff2" crossorigin>
+{{preload}}<link rel="stylesheet" href="/style.css">
 <script type="module" src="/app.js"></script>
 </head>
-<body data-view="{{view}}">
+<body data-view="{{view}}" data-fresh>
 
 <main id="home">
   <h1>I am Homura.</h1>
-  <a id="gate" href="/enter" aria-label="Enter"><img src="/heart.webp" alt="" width="1080" height="1080" fetchpriority="high"></a>
+  <a id="gate" href="/enter" aria-label="Enter"><i></i></a>
   <p>It is I, Earth’s foremost <span class="whole">Axis-Aligned</span> <span class="whole">Arch-Wizard,</span> the Witch of Absolution, the nascent arcane promulgatory master of combustive magic, the omnipotent wielder of the ultimate cosmic power: the power to alter time itself!</p>
 </main>
 
+<canvas id="scene" aria-hidden="true"></canvas>
+
 <main id="enter">
   <h1 class="sr">Homura: the fire</h1>
-  <canvas id="scene" aria-hidden="true"></canvas>
   <button id="feed" type="button" aria-label="Feed the fire"></button>
   <div id="hearts"></div>
   <a id="back" class="ui" href="/">Back</a>
   <button id="dye" class="ui" type="button" aria-expanded="false" aria-controls="panel">Change the fire</button>
-  <form id="panel" class="ui" hidden></form>
+  <form id="panel" class="ui" inert></form>
   <noscript>The fire needs JavaScript to burn.</noscript>
 </main>
 

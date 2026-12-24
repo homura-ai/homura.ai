@@ -31,5 +31,5 @@ writeFileSync(dist + 'style.css', smooth(readFileSync(here + 'src/style.css', 'u
 
 const page = readFileSync(here + 'src/page.html', 'utf8');
 const render = (o) => Object.entries(o).reduce((s, [k, v]) => s.replaceAll(`{{${k}}}`, v), page);
-writeFileSync(dist + 'index.html', render({ view: 'home', path: '/', title: 'Homura', description: 'I am Homura. It is I, Earth’s foremost Axis-Aligned Arch-Wizard, the Witch of Absolution, the nascent arcane promulgatory master of combustive magic, the omnipotent wielder of the ultimate cosmic power: the power to alter time itself!' }));
-writeFileSync(dist + 'enter/index.html', render({ view: 'enter', path: '/enter', title: 'Homura 炎', description: 'The fire of Homura. Feed it, and see what catches.' }));
+writeFileSync(dist + 'index.html', render({ preload: '<link rel="preload" href="/heart-light.webp" as="image" crossorigin>\n<link rel="preload" href="/heart-glyph.webp" as="image">\n', view: 'home', path: '/', title: 'Homura', description: 'I am Homura. It is I, Earth’s foremost Axis-Aligned Arch-Wizard, the Witch of Absolution, the nascent arcane promulgatory master of combustive magic, the omnipotent wielder of the ultimate cosmic power: the power to alter time itself!' }));
+writeFileSync(dist + 'enter/index.html', render({ preload: '', view: 'enter', path: '/enter', title: 'Homura 炎', description: 'The fire of Homura. Feed it, and see what catches.' }));
