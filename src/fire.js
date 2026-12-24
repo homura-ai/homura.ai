@@ -54,7 +54,7 @@ export async function bakeHeart(size) {
   const c = document.createElement('canvas'); c.width = c.height = size;
   const gl = c.getContext('webgl2', { preserveDrawingBuffer: true, antialias: false }), t = heartTextures(gl);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, size, size); gl.bindVertexArray(gl.createVertexArray());
-  program(gl, S.QUAD_VS, S.HEART_FS).set({ ...t, res: [size, size], box: [size / 2, size / 2, size, size], turn: 0, n: 1, glyph: 1, lit: 0, beat: 0, solid: 0 });
+  program(gl, S.QUAD_VS, S.HEART_FS).set({ ...t, res: [size, size], box: [size / 2, size / 2, size, size], turn: 0, n: 1, glyph: 1, lit: 0, beat: 0, solid: 0, clear: 0 });
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   return c.toDataURL('image/webp', 0.92);
 }
@@ -225,6 +225,7 @@ export async function createScene({ calm }) {
       h.kick = 1.5 * tap((time - h.tapped) / 0.8);
       h.beat = pulseAt(pageTime() - h.d / 2600);
       h.pulse = Math.max(0, h.pop) * (1 + h.swell);
+      if (h.lit && Math.random() < dt * (h.main ? 6 : 0.6)) ember(h.x + (Math.random() - 0.5) * h.size * 0.5, h.y - h.size * 0.5, 2, (Math.random() - 0.5) * 50);
     }
     if (level > 0.03 && Math.random() < dt * (10 + level * 60)) ember(Math.random() * W, H * (1 - level * Math.random() * 0.8), Math.random() < 0.5 ? 0 : 1, (Math.random() - 0.5) * 60, -mix(60, 200, Math.random()) - level * 160);
     for (const p of embers) {
@@ -249,8 +250,13 @@ export async function createScene({ calm }) {
     // Where the heat comes from.
     run(P.bed, T.emit, { time, aspect, gradual: +look.gradual, level: L, power: clamp(level / 0.06) });
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
-    if (hand > 3) quad(P.emit, { time, seed: 0.37, res, box: [mouse.x, mouse.y - hand * 0.5, hand * 1.05, hand * 0.7], turn: 0, heat: [0, 0, 0, 2.2] });
-    for (const b of blasts) { const s = 90 + b.t * 700, k = 1.9 * tap(b.t / 0.42); quad(P.emit, { time, seed: b.x / W, res, box: [b.x, b.y, s, s], turn: 0, heat: [b.side ? k : 0, b.side ? 0 : k, 0, 0] }); }
+    // Lit hearts burn across their whole width, and nothing holds the flames in.
+    for (const h of hearts) if (h.fire > 0.01) {
+      const s = h.size * h.pulse * S.HEART_ROOM, [x, y] = spotOf(h);
+      quad(P.emit, { aura: art.aura, whole: 1, time, seed: h.seed, fine: h.main ? 6 : 4, res, box: [x, y, s, s], turn: h.turn, heat: [0, 0, h.fire * ((h.main ? 0.95 : 1.9) + h.kick * 0.5), 0] });
+    }
+    if (hand > 3) quad(P.emit, { aura: art.aura, whole: 0, time, fine: 3.1, seed: 0.37, res, box: [mouse.x, mouse.y - hand * 0.5, hand * 1.05, hand * 0.7], turn: 0, heat: [0, 0, 0, 2.2] });
+    for (const b of blasts) { const s = 90 + b.t * 700, k = 1.9 * tap(b.t / 0.42); quad(P.emit, { aura: art.aura, whole: 0, time, fine: 3.1, seed: b.x / W, res, box: [b.x, b.y, s, s], turn: 0, heat: [b.side ? k : 0, b.side ? 0 : k, 0, 0] }); }
     gl.disable(gl.BLEND);
 
     const { vel, p, heat } = T;
@@ -262,8 +268,8 @@ export async function createScene({ calm }) {
 
     run(P.advect, T.fwd, { vel: vel[0], src: heat[0], dt, aspect });
     run(P.advect, T.back, { vel: vel[0], src: T.fwd, dt: -dt, aspect });
-    const burn = 0.6 * (L * L + 0.0009) ** -0.4, main = (hearts[0]?.size ?? 200) / H;
-    run(P.sharpen, heat[1], { vel: vel[0], src: heat[0], fwd: T.fwd, back: T.back, emit: T.emit, cool: [burn, burn, 4.2, 4.6], dt, aspect, level: L, main, time, px: heat[0].px }); heat.reverse();
+    const burn = 0.6 * (L * L + 0.0009) ** -0.4;
+    run(P.sharpen, heat[1], { vel: vel[0], src: heat[0], fwd: T.fwd, back: T.back, emit: T.emit, cool: [burn, burn, 4.2, 4.6], dt, aspect, level: L, time, px: heat[0].px }); heat.reverse();
   }
 
   // Ask the GPU how hot each heart is, and collect the answer a few frames later so nothing waits.
@@ -295,15 +301,13 @@ export async function createScene({ calm }) {
     gl.disable(gl.BLEND);
     run(P.final, null, { glow: T.glow, bloom: blur[0], time });
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    const room = S.HEART_ROOM, base = { ...art, res, solid: 0, time, vio: colors.vio, vio2: colors.vio2 };
-    // Hearts are light, not objects: they add to the fire, which shows through them.
+    const room = S.HEART_ROOM, base = { ...art, res, solid: 0, vio: colors.vio, clear: 0.45 * (passing ? passing.t : 1) };
+    // Hearts are light, not objects: the fire behind shows through them.
     const heart = (h) => {
       const s = h.size * h.pulse * room, [x, y] = spotOf(h);
-      quad(P.heart, { ...base, box: [x, y, s, s], turn: h.turn, n: 1, glyph: h.main ? 1 : 0, seed: h.seed, fine: h.main ? 1 : 0.62, lit: h.fire, beat: clamp(h.beat + h.kick, 0, 1.5) });
+      quad(P.heart, { ...base, box: [x, y, s, s], turn: h.turn, n: 1, glyph: h.main ? 1 : 0, lit: h.fire, beat: clamp(h.beat + h.kick, 0, 1.5) });
     };
-    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR);
     for (const h of hearts) if (h.pulse > 0.02 && !h.main) heart(h);
-    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     embers.forEach((p, i) => { const a = p.age / p.dur; dotData.set([p.x, p.y, p.size, step(a * 5) * step((1 - a) * 1.5) * (0.65 + 0.35 * Math.sin(p.age * 23 + p.seed)), p.kind], i * 5); });
     if (embers.length) {
       gl.blendFunc(gl.ONE, gl.ONE); gl.bindVertexArray(dots); gl.bindBuffer(gl.ARRAY_BUFFER, dotBuf);
@@ -319,9 +323,7 @@ export async function createScene({ calm }) {
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     }
-    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR);
     if (hearts[0]?.main) heart(hearts[0]);
-    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     const cs = cursorSize();
     if (cs > 3) quad(P.heart, { ...base, box: [mouse.x, mouse.y, cs * room, cs * room], solid: 1, gradual: +look.gradual, turn: clamp(mouse.vx * 0.0003, -0.5, 0.5), dye: flag.flatMap(rgb), n: flag.length, glyph: 0, lit: 0, beat: 0 });
   }
