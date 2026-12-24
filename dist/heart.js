@@ -16,3 +16,17 @@ export const SIGN = [
   'M68.18 91.79L68.18 102.95L108.98 120.28Z',
 ];
 export const SIGN_BOX = [23.88, 8.32, 108.98, 120.28];
+
+// The heart's colors as a CSS background for the home page: stripes from top to bottom, a little paler than by the fire,
+// blended like the shader does it (flag() in shaders.js) if gradual. The heart fills the middle half of the box.
+export function fill(colors, gradual) {
+  const part = (c, k) => (parseInt(c.slice(1 + 2 * k, 3 + 2 * k), 16) / 255) ** 2.2, n = colors.length;
+  // A palette of many colors has its whites dimmed a little, or the sign would vanish in them.
+  const css = (rgb) => { const c = rgb.map((x) => x ** (1 / 2.2)), dim = n > 1 ? 1 - 0.15 * Math.min(...c) : 1, pale = n > 1 ? 0.1 : 0.18; return `rgb(${c.map((x) => Math.round(255 * (x * dim * (1 - pale) + pale))).join(' ')})`; }, at = (f, tall) => `${(25 + 50 * (0.226 + tall * f)).toFixed(2)}%`;
+  const own = colors.map((c) => [0, 1, 2].map((k) => part(c, k)));
+  if (!gradual) return `linear-gradient(${own.flatMap((c, i) => [`${css(c)} ${at(i / n, 0.6)}`, `${css(c)} ${at((i + 1) / n, 0.6)}`])})`;
+  return `linear-gradient(${Array.from({ length: 33 }, (_, j) => {
+    const f = -0.2 + (1.4 * j) / 32, w = own.map((_, i) => Math.exp(-0.5 * ((f * (n - 1) - i) / 0.62) ** 2)), sum = w.reduce((a, b) => a + b);
+    return `${css([0, 1, 2].map((k) => own.reduce((s, c, i) => s + c[k] * w[i], 0) / sum))} ${at(f, 0.66)}`;
+  })})`;
+}

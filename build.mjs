@@ -5,11 +5,11 @@ import { step } from './src/motion.js';
 const here = new URL('.', import.meta.url).pathname;
 const dist = process.argv[2] ? process.argv[2].replace(/\/*$/, '/') : here + 'dist/';
 // The folder is emptied first, so it must be new, empty or an earlier build.
-if (existsSync(dist) && readdirSync(dist).length && !['fire.js', 'heartform.js'].every((f) => existsSync(dist + f))) throw new Error(`${dist} holds something other than a build of this site`);
+if (existsSync(dist) && readdirSync(dist).length && !['index.html', 'enter.html', 'fire.js'].every((f) => existsSync(dist + f))) throw new Error(`${dist} holds something other than a build of this site`);
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(dist + 'enter', { recursive: true });
 cpSync(here + 'public', dist, { recursive: true });
-for (const f of ['app.js', 'fire.js', 'shaders.js', 'gl.js', 'motion.js', 'guide.js', 'heartform.js', 'heart.mjs'])
+for (const f of ['app.js', 'fire.js', 'shaders.js', 'gl.js', 'motion.js', 'guide.js', 'past.js', 'heartform.js', 'heart.mjs'])
   cpSync(here + 'src/' + f, dist + f.replace('.mjs', '.js'));
 
 writeFileSync(dist + 'icon.svg', `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 7.65 100 100"><radialGradient id="g" cx=".32" cy=".25" r=".85"><stop stop-color="#b98aff"/><stop offset=".45" stop-color="#7a22f0"/><stop offset="1" stop-color="#2a0670"/></radialGradient><path fill="url(#g)" d="${HEART}"/></svg>`);
@@ -41,6 +41,6 @@ const render = (view, preload = '') => Object.entries({ view, preload, ...pages[
 writeFileSync(dist + 'index.html', render('home', '<link rel="preload" href="/heart-light.webp" as="image" crossorigin>\n<link rel="preload" href="/heart-glyph.webp" as="image">\n'));
 // Opened directly, the fire page asks for everything at once instead of finding each file through the one before it.
 // The home page loads the same files itself, once it is idle.
-const ready = ['fire.js', 'shaders.js', 'gl.js', 'heartform.js', 'heart.js', 'motion.js', 'guide.js'].map((f) => `<link rel="modulepreload" href="/${f}">\n`).join('');
+const ready = ['fire.js', 'shaders.js', 'gl.js', 'heartform.js', 'heart.js', 'motion.js', 'guide.js', 'past.js'].map((f) => `<link rel="modulepreload" href="/${f}">\n`).join('');
 // Hosts differ in which of these they serve for /enter.
 for (const f of ['enter.html', 'enter/index.html']) writeFileSync(dist + f, render('enter', ready));

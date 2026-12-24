@@ -1,19 +1,21 @@
-import { brush, draw, inherit, loose, settle, turns } from './motion.js';
+import { fill } from './heart.js';
+import { brush, drag, draw, grab, inherit, loose, listeners, release, settle, done } from './motion.js';
 
 const $ = (id) => document.getElementById(id);
 const body = document.body, toast = $('toast');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const pages = JSON.parse($('pages').textContent);
-let scene, loading, tries = 0, busy = false;
+let scene, loading, busy = false;
 
 // The hearts keep the visitor's color on every page.
 try {
-  const { heart } = JSON.parse(localStorage.getItem('homura-fire'));
-  if (/^rgb\(\d+ \d+ \d+\)$/.test(heart)) document.documentElement.style.setProperty('--heart', heart);
+  const { heart, gradual } = JSON.parse(localStorage.getItem('homura-fire'));
+  if (heart.length <= 7 && heart.every((c) => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c))) document.documentElement.style.setProperty('--heart', fill(heart, gradual !== false));
 } catch {}
 
-// A failed load is forgotten, so the next click tries again; the number keeps browsers from repeating the failure.
-const load = () => (loading ??= import(`./fire.js${tries ? `?${tries}` : ''}`).then((m) => m.createScene({ calm })).then((s) => (scene = s)).catch((e) => { loading = null; tries++; throw e; }));
+// If the fire can't be loaded, the links between the pages go back to being plain links, which load everything afresh.
+let stuck = false;
+const load = () => (loading ??= import('./fire.js').then((m) => m.createScene({ calm })).then((s) => (scene = s)).catch((e) => { stuck = true; throw e; }));
 
 // The page's title and description, for the address bar, bookmarks and sharing.
 function describe(view) {
@@ -75,30 +77,53 @@ let stroked = 0;
 $('home').addEventListener('pointermove', (e) => {
   const since = Math.min(0.05, Math.max(0.004, (e.timeStamp - stroked) / 1000)), b = $('gate').getBoundingClientRect(); stroked = e.timeStamp;
   if (calm.matches) return;
-  brush(home, e.movementX || 0, e.movementY || 0, e.clientX - b.x - b.width / 2 - home.ox, e.clientY - b.y - b.height / 2 - home.oy, b.width, since);
+  if (home.held && home.from.id === e.pointerId) { drag(home, e); wake(); }
+  if (!home.drag) brush(home, e.movementX || 0, e.movementY || 0, e.clientX - b.x - b.width / 2 - home.ox, e.clientY - b.y - b.height / 2 - home.oy, b.width, since);
   if (home.pushes.length) wake();
 });
-$('gate').addEventListener('pointerdown', (e) => { if (calm.matches) return; const b = $('gate').getBoundingClientRect(); draw(home, b.x + b.width / 2 - e.clientX, b.y + b.height / 2 - e.clientY, b.width); wake(); });
+for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) addEventListener(t, (e) => { if (home.from?.id === e.pointerId) release(home); });
+addEventListener('blur', () => release(home));
+document.addEventListener('visibilitychange', () => release(home));
+$('gate').addEventListener('contextmenu', (e) => { if (e.pointerType !== 'mouse') e.preventDefault(); }); // a long press holds the heart
+$('gate').addEventListener('pointerdown', (e) => { if (calm.matches || home.held) return; $('gate').setPointerCapture(e.pointerId); grab(home, e, { x: home.ox, y: home.oy }); const b = $('gate').getBoundingClientRect(); draw(home, b.x + b.width / 2 - e.clientX, b.y + b.height / 2 - e.clientY, b.width); wake(); });
 
 calm.addEventListener('change', () => { Object.assign(home, loose()); art.style.transform = ''; });
 
 const plain = (e) => !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button);
-$('gate').addEventListener('click', (e) => { if (plain(e)) { e.preventDefault(); go('enter'); } });
-$('back').addEventListener('click', (e) => { if (plain(e)) { e.preventDefault(); go('home'); } });
-addEventListener('popstate', () => go(location.pathname.startsWith('/enter') ? 'enter' : 'home', false));
+$('gate').addEventListener('click', (e) => { if (e.detail && !calm.matches && home.dragged) return e.preventDefault(); if (plain(e) && !stuck) { e.preventDefault(); go('enter'); } });
+$('back').addEventListener('click', (e) => { if (plain(e) && !stuck) { e.preventDefault(); go('home'); } });
+addEventListener('popstate', () => stuck ? location.reload() : go(location.pathname.startsWith('/enter') ? 'enter' : 'home', false));
 
 /* ---------- Toast after 15 seconds without a click ---------- */
 const COLD = 'The fire won’t light. Check your connection and try again.';
 let idle;
 const say = (text) => { toast.textContent = text; toast.classList.add('on'); };
+let trickShown = 0; // when one of them last came by itself
 function hush() { clearTimeout(idle); toast.classList.remove('on'); }
-const SPIN = 'The heart can spin. Flick its edge.';
+const verb = () => (matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click');
+// One hint for everything there is to do. Those in HOME go for the first page's heart too, and those in CALM for visitors
+// who asked for less motion. learn() in motion.js is told when each has been done.
+const TRICKS = {
+  spin: () => 'The heart can spin. Flick its edge.',
+  drag: () => 'Drag a heart and let it go.',
+  fire: () => `${verb()} the fire to feed it.`,
+  heart: () => `${verb()} a heart and the rest fall in.`,
+  fly: () => 'Hold a small heart and watch it fly.',
+  stop: () => 'Hold the middle heart to stop time.',
+  dark: () => `${verb()} the dark to pull them there.`,
+  hole: () => 'Hold the dark and see what opens.',
+  sweep: () => (verb() === 'Tap' ? null : 'Sweep through the fire.'),
+};
+const HOME = ['spin', 'drag'], CALM = ['fire'];
 function hints() {
-  const verb = matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click', home = body.dataset.view === 'home';
+  const home = body.dataset.view === 'home';
   if (!home && (!scene || scene.cold)) return [];
-  const first = home ? `The heart is waiting. ${verb} it.` : scene.heartLit ? `The fire is hungry. ${verb} it.` : `The heart is still cold. ${verb} it.`;
-  return turns.full || calm.matches ? [first] : [first, SPIN];
+  if (!home && scene.stopped) return [`Time stands still. ${verb()} the middle heart.`, ...(done.has('back') ? [] : ['Hold it again to turn back time.'])];
+  const first = home ? `The heart is waiting. ${verb()} it.` : scene.heartLit ? `The fire is hungry. ${verb()} it.` : `The heart is still cold. ${verb()} it.`;
+  return [first, ...tricks()];
 }
+// Hints about what hasn't been tried yet.
+const tricks = () => scene?.stopped ? [] : Object.keys(TRICKS).filter((t) => !done.has(t) && (body.dataset.view === 'enter' || HOME.includes(t)) && (!calm.matches || CALM.includes(t))).map((t) => TRICKS[t]()).filter(Boolean);
 // Each hint gets fifteen seconds, then fades into the next. hush() stops the timer, and with it the whole round.
 const wait = (ms) => new Promise((done) => (idle = setTimeout(done, ms)));
 async function arm() {
@@ -108,13 +133,22 @@ async function arm() {
     const all = hints(), text = all[n % all.length];
     if (busy || !text) return;
     if (toast.classList.contains('on') && toast.textContent !== text) { toast.classList.remove('on'); await wait(850); }
-    say(text);
+    const still = hints(); say(still[n % still.length] ?? text); // what was tried during the fade needs no hint
   }
 }
-turns.heard = () => { if (toast.classList.contains('on') && toast.textContent === SPIN) { hush(); arm(); } };
-for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { hush(); arm(); });
+const isTrick = () => Object.values(TRICKS).some((hint) => hint() === toast.textContent);
+listeners.push(() => { if (toast.classList.contains('on') && isTrick() && !tricks().includes(toast.textContent)) { hush(); arm(); } });
+// These also come every 25 seconds, in turn, even to someone who never stops clicking, and clicks leave them up long
+// enough to read.
+let turn = 0;
+setInterval(() => {
+  const left = tricks();
+  if (!left.length || busy || document.hidden || toast.classList.contains('on') || !hints().length) return;
+  say(left[turn++ % left.length]); trickShown = performance.now();
+}, 25000);
+for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { if (!isTrick() || performance.now() - trickShown > 5000) hush(); arm(); });
 
 if (body.dataset.view === 'enter') load().then((s) => s.start()).catch((e) => { console.error(e); say(COLD); });
-else (window.requestIdleCallback ?? setTimeout)(() => load().then((s) => { if (!busy && body.dataset.view === 'home') s.rest(); }).catch(() => {})); // a click tries again, and says so if it fails
+else (window.requestIdleCallback ?? setTimeout)(() => load().then((s) => { if (!busy && body.dataset.view === 'home') s.rest(); }).catch(() => {}));
 arm();
 sync();
