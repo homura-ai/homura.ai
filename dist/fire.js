@@ -1,0 +1,587 @@
+// The fire: a fluid simulation. Heat rises, curls and cools, passing through the hearts, which it can light.
+import * as S from './shaders.js';
+import { program, target as surface } from './gl.js';
+import { heartTextures } from './heartform.js';
+import { brush, clamp, inherit, knock, loose, settle, shove, step } from './motion.js';
+
+// Each palette has two flames, from the cool edge to the hot core: the first and second fire use one each, and
+// the hearts burn with both. In Lesbian they are the two halves of the seven-stripe flag.
+const PALETTES = {
+  Lesbian: { one: ['#d52d00', '#ef7627', '#ff9a56', '#ffffff'], two: ['#a30262', '#b55690', '#d162a4', '#ffffff'] },
+  Trans: { one: ['#2596d1', '#5bcefa', '#a8e6fd', '#ffffff'], two: ['#e0708f', '#f5a9b8', '#fbd3dc', '#ffffff'],
+    flag: ['#5bcefa', '#f5a9b8', '#ffffff', '#f5a9b8', '#5bcefa'] },
+  Bi: { one: ['#d60270', '#f0348f', '#ff8cc0', '#ffffff'], two: ['#0038a8', '#2f63e6', '#86a8ff', '#f0f4ff'],
+    flag: ['#d60270', '#d60270', '#9b4f96', '#0038a8', '#0038a8'] },
+  Pan: { one: ['#ff218c', '#ff5fae', '#ffd800', '#fffbe0'], two: ['#1a86e0', '#21b1ff', '#8fdcff', '#ffffff'],
+    flag: ['#ff218c', '#ffd800', '#21b1ff'] },
+  Nonbinary: { one: ['#e0b800', '#fcf434', '#fff9a0', '#ffffff'], two: ['#6a2fb0', '#9c59d1', '#cfa6f0', '#ffffff'],
+    flag: ['#fcf434', '#ffffff', '#9c59d1', '#2c2c2c'] },
+  Genderfluid: { one: ['#ff3f7f', '#ff76a4', '#ffc2d6', '#ffffff'], two: ['#2f3cbe', '#c011d7', '#e27bf0', '#ffffff'],
+    flag: ['#ff76a4', '#ffffff', '#c011d7', '#2c2c2c', '#2f3cbe'] },
+  Ace: { one: ['#800080', '#b03cc0', '#e0a0ec', '#ffffff'], two: ['#5a5a66', '#a3a3a3', '#d8d8de', '#ffffff'],
+    flag: ['#2c2c2c', '#a3a3a3', '#ffffff', '#800080'] },
+  Aro: { one: ['#1f8a2e', '#3da542', '#a7d379', '#ffffff'], two: ['#5a5a66', '#a9a9a9', '#d8d8de', '#ffffff'],
+    flag: ['#3da542', '#a7d379', '#ffffff', '#a9a9a9', '#2c2c2c'] },
+  Rainbow: { one: ['#e40303', '#ff8c00', '#ffed00', '#fffde0'], two: ['#004dff', '#008026', '#6fe08a', '#f0fff4'],
+    flag: ['#e40303', '#ff8c00', '#ffed00', '#008026', '#004dff', '#750787'] },
+  Ember: { one: ['#c41200', '#ff4d00', '#ffa51f', '#fff3d0'], two: ['#8f0a00', '#e02a00', '#ff7a1c', '#ffe3a8'],
+    flag: ['#8f0a00', '#e02a00', '#ff7a1c', '#ffc34d', '#fff3d0'] },
+  Foxfire: { one: ['#0050c8', '#1493ff', '#6fd6ff', '#f2fdff'], two: ['#007f8c', '#00c2c7', '#86f5e6', '#f2fffc'],
+    flag: ['#0050c8', '#1493ff', '#6fd6ff', '#86f5e6', '#00c2c7'] },
+  Witchfire: { one: ['#0f8f2a', '#3fe04a', '#b4ff7a', '#fbffe8'], two: ['#5a12b0', '#9b35f0', '#d398ff', '#ffffff'],
+    flag: ['#0f8f2a', '#3fe04a', '#b4ff7a', '#d398ff', '#9b35f0'] },
+  Moonlight: { one: ['#5a6fb0', '#9fb4e8', '#dbe6ff', '#ffffff'], two: ['#7a68a8', '#b8a6dc', '#e8deff', '#ffffff'],
+    flag: ['#5a6fb0', '#9fb4e8', '#ffffff', '#b8a6dc', '#7a68a8'] },
+  Sakura: { one: ['#e0427a', '#ff86ab', '#ffc4d6', '#ffffff'], two: ['#b03a62', '#f2a0b4', '#ffdce4', '#ffffff'],
+    flag: ['#b03a62', '#ff86ab', '#ffc4d6', '#ffdce4', '#ffffff'] },
+  Violet: { one: ['#7a18d8', '#b64dff', '#e88cff', '#ffe8ff'], two: ['#9420d4', '#d060ff', '#f79cff', '#ffe8ff'],
+    flag: ['#7a18d8', '#b64dff', '#e88cff', '#f79cff', '#ffe8ff'] },
+};
+const FIRES = { one: 'First', two: 'Second', hearts: 'Hearts' };
+const PERIOD = 60 / 72, START = 0.1, TOP = 0.86, TAU = Math.PI * 2;
+const mix = (a, b, t) => a + (b - a) * t;
+// The page transition's clock. It leaves (or reaches) the heart with zero speed, acceleration and every higher
+// derivative; its other end is off screen.
+export const glide = (k) => (k <= 0 ? 0 : Math.exp(0.85 * (1 - 1 / k)));
+// A quick rise and a longer fall inside 0..1, for things set off by a click.
+const tap = (x) => (x <= 0 || x >= 1 ? 0 : Math.exp(0.996 - 0.05 / x - 0.6 / (1 - x)));
+const rand = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+const rgb = (h) => [1, 3, 5].map((i) => (parseInt(h.slice(i, i + 2), 16) / 255) ** 2.2);
+
+// Draws the resting heart as two colorless layers, its light and its glyph, for the home page to tint with CSS.
+// tools/bake-heart.mjs saves them.
+export async function bakeHeart(size) {
+  await document.fonts.load('48px Boku', '炎');
+  const c = document.createElement('canvas'); c.width = c.height = size;
+  const gl = c.getContext('webgl2', { preserveDrawingBuffer: true, antialias: false }), t = heartTextures(gl), px = new Uint8Array(size * size * 4);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, size, size); gl.bindVertexArray(gl.createVertexArray());
+  program(gl, S.QUAD_VS, S.HEART_FS).set({ ...t, res: [size, size], box: [size / 2, size / 2, size, size], turn: 0, n: 1, glyph: 1, lit: 0, beat: 0, solid: 0, clear: 0, rest: [0, 0, 0] });
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  gl.readPixels(0, 0, size, size, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  // On a black heart, what is left of the brightness is the glyph.
+  const layer = (alpha) => {
+    const out = document.createElement('canvas'); out.width = out.height = size;
+    const g = out.getContext('2d'), img = g.createImageData(size, size);
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) img.data.set([255, 255, 255, alpha(((size - 1 - y) * size + x) * 4)], (y * size + x) * 4);
+    g.putImageData(img, 0, 0);
+    return out.toDataURL('image/webp', 0.92);
+  };
+  return { light: layer((i) => px[i + 3]), glyph: layer((i) => (px[i + 3] > 8 ? (px[i] / px[i + 3]) * 255 : 0)) };
+}
+
+export async function createScene({ calm }) {
+  const $ = (id) => document.getElementById(id);
+  const canvas = $('scene'), room = $('enter'), feed = $('feed'), pen = $('hearts');
+  await document.fonts.load('48px Boku', '炎').catch(() => {});
+
+  /* ---------- Saved colors ---------- */
+  // pick: which palette each fire uses. custom: the visitor's own four colors for each.
+  const look = { gradual: true, pick: { one: 'Lesbian', two: 'Lesbian', hearts: 'Violet' }, custom: { one: [...PALETTES.Lesbian.one], two: [...PALETTES.Lesbian.two], hearts: [...PALETTES.Violet.one] } };
+  try {
+    const old = JSON.parse(localStorage.getItem('homura-fire'));
+    const ok = (p) => Array.isArray(p) && p.length === 4 && p.every((c) => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c));
+    look.gradual = old?.gradual !== false;
+    for (const k in FIRES) {
+      if (ok(old?.custom?.[k])) look.custom[k] = old.custom[k];
+      if (Object.hasOwn(PALETTES, old?.pick?.[k]) || old?.pick?.[k] === 'Custom') look.pick[k] = old.pick[k];
+    }
+  } catch {}
+  // The two flames a palette gives to one of the fires. First and second take one side; hearts take both.
+  const flames = (k, name) => (name === 'Custom' ? [look.custom[k], look.custom[k]] : k === 'hearts' ? [PALETTES[name].one, PALETTES[name].two] : [PALETTES[name][k], PALETTES[name][k]]);
+  const join = (one, two) => [...one, ...two.slice(0, 3).reverse()];
+  // What is on screen follows the chosen colors over a moment, so no choice ever snaps.
+  const colors = {};
+  let goalColors, fromColors, turned = 1;
+  const flag = { from: null, to: null, next: null, turned: 1 }; // the cursor's stripes; a new choice waits for the last to finish
+  const tint = () => {
+    const [one] = flames('one', look.pick.one), [two] = flames('two', look.pick.two), hearts = flames('hearts', look.pick.hearts);
+    // A heart at rest: its fire's outer color, a little paler. The home page reads it from storage as look.heart.
+    const rest = hearts[0][1].match(/[0-9a-f]{2}/gi).map((h) => mix(parseInt(h, 16) / 255, 1, 0.18));
+    look.heart = `rgb(${rest.map((x) => Math.round(x * 255)).join(' ')})`;
+    document.documentElement.style.setProperty('--heart', look.heart);
+    goalColors = { one: one.flatMap(rgb), two: two.flatMap(rgb), vio: hearts[0].flatMap(rgb), vio2: hearts[1].flatMap(rgb), rest, ink: [one, two, hearts[0]].flatMap((c) => rgb(c[2])), gradual: [+look.gradual] };
+    flag.next = (look.pick.one === look.pick.two && PALETTES[look.pick.one]?.flag) || join(one, two);
+    if (!fromColors) { flag.from = flag.to = flag.next; flag.next = null; Object.assign(colors, goalColors); }
+    fromColors = { ...colors }; turned = 0;
+  };
+  const turn = (dt) => {
+    flag.turned = Math.min(1, flag.turned + dt / 0.6);
+    if (flag.turned === 1) { flag.from = flag.to; if (flag.next) { if (flag.next.join() !== flag.to.join()) { flag.to = flag.next; flag.turned = 0; } flag.next = null; } }
+    if (turned === 1) return;
+    turned = Math.min(1, turned + dt / 0.6); const k = step(turned);
+    for (const c in goalColors) colors[c] = goalColors[c].map((x, i) => mix(fromColors[c][i], x, k));
+  };
+  const save = () => { tint(); try { localStorage.setItem('homura-fire', JSON.stringify(look)); } catch {} };
+  tint();
+
+  /* ---------- GL ---------- */
+  let gl = canvas.getContext('webgl2', { alpha: true, antialias: false, powerPreference: 'high-performance' });
+  if (gl && !gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) gl = null;
+  const alive = () => !!gl && !gl.isContextLost();
+  // Without WebGL the page keeps its hearts, says why there is no fire, and drops the controls that need one.
+  const chill = (why) => {
+    room.classList.toggle('nogl', !!why); $('cold').textContent = why ?? '';
+    pen.inert = feed.hidden = $('dye').hidden = !!why;
+    if (why) { document.body.classList.remove('flame'); room.classList.remove('burning'); open(false); }
+  };
+  const NEVER = 'This browser can’t draw the fire: it needs WebGL 2.', LOST = 'The fire went out. If it doesn’t return, reload the page.';
+  let pack, fence;
+  let P, T, art, flat, dots, dotBuf;
+  const EMBERS = 260, dotData = new Float32Array(EMBERS * 5);
+  function setup() {
+    gl.getExtension('EXT_color_buffer_float'); gl.getExtension('EXT_color_buffer_half_float');
+    const pass = (fs, vs = S.SCREEN_VS) => program(gl, vs, fs);
+    P = { bed: pass(S.BED), emit: pass(S.EMIT, S.QUAD_VS), advect: pass(S.ADVECT), sharpen: pass(S.SHARPEN), force: pass(S.FORCE), diverge: pass(S.DIVERGE), jacobi: pass(S.JACOBI), project: pass(S.PROJECT), glow: pass(S.GLOW), hand: pass(S.HAND), shrink: pass(S.SHRINK), grow: pass(S.GROW), probe: pass(S.PROBE), final: pass(S.FINAL), heart: pass(S.HEART_FS, S.QUAD_VS), burn: pass(S.BURN), ember: pass(S.EMBER_FS, S.EMBER_VS) };
+    art = heartTextures(gl); flat = gl.createVertexArray(); dots = gl.createVertexArray(); T = null; fence = null;
+    pack = gl.createBuffer();
+    gl.bindVertexArray(dots); dotBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, dotBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, dotData.byteLength, gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 20, 0);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 1, gl.FLOAT, false, 20, 16);
+  }
+  function surfaces() {
+    const old = T;
+    // Phones get the same detail per inch: size by the short side, capped by the long one.
+    const fit = (n) => { const k = Math.min(n / H, (n * 1.9) / W); return [Math.max(8, Math.round(W * k)), Math.max(8, Math.round(H * k))]; };
+    const [vw, vh] = fit(Math.round(256 * Math.sqrt(quality))), [hw, hh] = fit(Math.round(800 * quality)), two = (w, h) => [surface(gl, w, h), surface(gl, w, h)];
+    const half = (k) => [Math.max(4, hw >> k), Math.max(4, hh >> k)];
+    T = { vel: two(vw, vh), p: two(vw, vh), div: surface(gl, vw, vh), heat: two(hw, hh), fwd: surface(gl, hw, hh), back: surface(gl, hw, hh), emit: surface(gl, ...half(1)), glow: surface(gl, hw, hh), probe: surface(gl, S.PROBES, 1, gl.RGBA8), blur: [1, 2, 3, 4, 5, 6].map((k) => surface(gl, ...half(k))) };
+    if (!old) return;
+    // The fire carries on in its new size.
+    for (const k of ['vel', 'heat']) {
+      const [from] = old[k], [to] = T[k];
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, from.fbo); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, to.fbo);
+      gl.blitFramebuffer(0, 0, from.w, from.h, 0, 0, to.w, to.h, gl.COLOR_BUFFER_BIT, gl.LINEAR);
+    }
+    for (const x of Object.values(old).flat()) x.free();
+  }
+
+  /* ---------- World ---------- */
+  let W = 1, H = 1, dpr = 1, quality = 1, time = 0, last = 0, raf = 0, running = false;
+  let level = 0, levelV = 0, target = 0, asked = 0, goal = 0, rises = [], wind = 0, windV = 0;
+  let freed = false, hearts = [], embers = [], blasts = [], blast = [0, 0, 0, 0.1];
+  const mouse = { x: -999, y: -999, px: -999, py: -999, vx: 0, vy: 0, on: false, seen: 0, glow: 0 };
+  const pageTime = () => performance.now() / 1000;
+  let weak = false; // the browser draws the home page too slowly for a burning cursor there
+  let place = 'home', still = 0; // which page the canvas is drawing for, and how long the home page has had no cursor
+  let passing = null; // the change between pages: { dir, t, box, done }
+  // Where a heart is drawn. Between pages the great heart glides from the home page's heart to its place here.
+  function spotOf(h) {
+    const bob = calm.matches || h.main ? 0 : Math.sin(time * 0.9 + h.seed * TAU) * h.size * 0.035;
+    const k = passing && h.main ? 1 - passing.t : 0;
+    return [h.x + h.ox + (k && (passing.box.x - h.x) * k), h.y + h.oy + bob + (k && (passing.box.y - h.y) * k)];
+  }
+
+  function resize() {
+    W = room.clientWidth || innerWidth; H = room.clientHeight || innerHeight;
+    dpr = Math.min(devicePixelRatio || 1, 2) * Math.max(quality, 0.6);
+    const w = Math.round(W * dpr), h = Math.round(H * dpr);
+    if (canvas.width !== w) canvas.width = w;
+    if (canvas.height !== h) canvas.height = h;
+    if (gl && (!T || resize.size !== [W, H, quality].join())) surfaces();
+    resize.size = [W, H, quality].join();
+  }
+
+  // Hearts sit like the pips on a playing card: staggered rows around one big heart.
+  function layout() {
+    const old = new Map(hearts.map((h) => [h.key, h]));
+    const dx = Math.max(W / 11, 98), dy = Math.max(H / 6.6, 92);
+    const pip = Math.min(dx, dy) * 0.54, big = clamp(Math.min(W, H) * 0.3, Math.min(150, H * 0.34), 290);
+    const focused = hearts.find((h) => h.el === document.activeElement)?.key;
+    pen.textContent = ''; hearts = [];
+    const nx = Math.ceil(W / 2 / dx), ny = Math.ceil(H / 2 / dy);
+    for (let j = -ny; j <= ny; j++) for (let i = -nx; i <= nx; i++) {
+      if ((i + j) & 1) continue;
+      const main = !i && !j, x = W / 2 + i * dx, y = H / 2 + j * dy, d = Math.hypot(i * dx, j * dy);
+      if (!main && (d < big * 0.6 + pip * 0.75 || x < pip * 0.7 || x > W - pip * 0.7 || y < 62 + pip * 0.6 || y > H * 0.9 - pip * 0.5)) continue;
+      const key = `${i},${j}`, el = document.createElement('button'), size = main ? big : pip;
+      const h = { key, main, x, y, d, size, el, seed: rand(i * 17 + j * 5 + 3), born: time, lit: false, fire: 0, ...loose(), extra: 0, kick: 0, tapped: -9, burn: 0, warm: 0, touched: 0, resting: 0 };
+      const was = old.get(key);
+      if (was) {
+        // After a resize, a heart starts from where it was, and its springs bring it to its new place.
+        for (const k of ['shared', 'born', 'lit', 'fire', 'extra', 'tapped', 'burn', 'warm', 'touched', 'resting']) h[k] = was[k];
+        inherit(h, was); h.ox += was.x - x; h.oy += was.y - y; h.swell = (1 + was.swell) * was.size / size - 1;
+      }
+      el.type = 'button'; el.className = main ? 'heart great' : 'heart';
+      el.style.cssText = `left:${x}px;top:${y}px;width:${size}px;height:${size}px`;
+      el.addEventListener('click', (e) => touch(h, e));
+      pen.append(el); hearts.push(h); label(h);
+    }
+    // Tab order runs from the great heart outwards.
+    hearts.sort((a, b) => a.d - b.d).forEach((h) => pen.append(h.el));
+    if (focused) (hearts.find((h) => h.key === focused) ?? hearts[0]).el.focus({ preventScroll: true });
+  }
+
+  function ignite(h) {
+    h.lit = true; h.tapped = time; h.warm = 0;
+    label(h);
+    burst(h.x, h.y, h.size, 2, h.main ? 40 : 9);
+  }
+  const label = (h) => h.el.setAttribute('aria-label', `${h.main ? 'The great heart' : 'A heart'}${h.lit ? ', burning' : ''}`);
+  function touch(h, e) {
+    h.tapped = time;
+    if (!calm.matches) knock(h, e.detail ? h.x - e.clientX : 0, e.detail ? h.y - e.clientY : 0, h.size);
+    if (h.main) {
+      // The great heart feeds the fire below it.
+      for (const at of [0.2, 0.5, 0.8]) stoke(W * at, H * 0.97, 0.025);
+      boom(h.x, h.y, 26, 0.55);
+    }
+    if (h.main && h.lit && !calm.matches) for (const o of hearts) { if (o !== h) { const f = 400 / (1 + o.d / 220); shove(o, ((o.x - h.x) / o.d) * f, ((o.y - h.y) / o.d) * f); } }
+    if (h.lit) burst(h.x, h.y, h.size, 2, h.main ? 40 : 8);
+  }
+  function stoke(x, y, more = 0.075) {
+    target = Math.min(TOP, target + more);
+    boom(x, y, 30, 0.3);
+    blasts.push({ x, y, t: 0, side: Math.random() < 0.5 });
+    burst(x, y, 90, Math.random() < 0.5 ? 0 : 1, 26);
+  }
+  const boom = (x, y, power, radius) => { blast = [x / H, 1 - y / H, 0, radius]; blast.power = power; blast.at = time; };
+  function burst(x, y, size, kind, n) {
+    for (let i = 0; i < n; i++) { const a = Math.random() * TAU, v = mix(60, 340, Math.random() ** 2); ember(x + Math.cos(a) * size * 0.4, y + Math.sin(a) * size * 0.35, kind, Math.cos(a) * v, Math.sin(a) * v - 90); }
+  }
+  function ember(x, y, kind, vx = 0, vy = -100) {
+    if (embers.length < EMBERS) embers.push({ x, y, kind, vx, vy, age: 0, dur: mix(0.8, 2.8, Math.random()), size: mix(1.3, 3.6, Math.random() ** 2), seed: Math.random() * 99 });
+  }
+  // One smooth swell of light per beat, 72 a minute. It never changes a heart's size.
+  const pulseAt = (t) => (calm.matches ? 0.3 : 0.5 - 0.5 * Math.cos((t / PERIOD) * TAU));
+
+  // dt is the simulation's time, held to small steps; real is the time that passed for the visitor.
+  function update(dt, real = dt) {
+    time += dt; turn(real);
+    // The fire grows towards a goal that itself moves smoothly.
+    if (target !== asked) { rises.push({ by: target - asked, t: 0 }); asked = target; }
+    for (const g of rises) { goal += g.by * (step((g.t + dt) / 0.4) - step(g.t / 0.4)); g.t += dt; }
+    rises = rises.filter((g) => g.t < 0.4);
+    levelV += ((goal - level) * 30 - levelV * 9) * dt; level = Math.max(0, level + levelV * dt);
+    const ease = 1 - Math.exp(-dt * 20);
+    mouse.vx = mix(mouse.vx, (mouse.x - mouse.px) / dt, ease); mouse.vy = mix(mouse.vy, (mouse.y - mouse.py) / dt, ease);
+    mouse.px = mouse.x; mouse.py = mouse.y;
+    windV += ((clamp(mouse.vx / 900, -2.2, 2.2) - wind) * 26 - windV * 6) * dt; wind += windV * dt;
+    mouse.seen = clamp(mouse.seen + (mouse.on ? real : -real) / 0.35); mouse.glow = step(mouse.seen);
+    blast[2] = blast.power ? 0.55 * blast.power * tap((time - blast.at) / 0.35) : 0;
+    for (const b of blasts) b.t += dt; blasts = blasts.filter((b) => b.t < 0.42);
+    document.body.classList.toggle('flame', alive() && mouse.glow > 0.5);
+    if (place === 'home') return;
+    const great = hearts[0];
+    if (!passing && great && Math.hypot(great.x - mouse.x, great.y - mouse.y) > great.size * 0.6) freed = true;
+    for (const h of hearts) {
+      const age = time - h.born;
+      h.pop = h.main && h.shared ? 1 : step((age - 0.35 - h.d / 1100) / 0.8);
+      // A heart catches when real flames, or the cursor's own, stay on it; it cools if they leave.
+      // It takes a quarter second; feel() adds the flames' share. One put out can catch again once the fire is low and it has cooled.
+      if (!h.lit) {
+        const byHand = mouse.on && Math.hypot(h.x - mouse.x, h.y - mouse.y) < h.size * 0.5;
+        if (byHand) h.warm += 4 * real;
+        else if (h.touched <= HOT || performance.now() - feel.last > 500) h.warm = Math.max(0, h.warm - 2 * real);
+        // Entering leaves the cursor on the great heart; that alone shouldn't light it.
+        if (h.resting || passing?.dir < 0 || (h.main && !freed && level <= 0.3)) h.warm = 0;
+        if (h.warm > 1) ignite(h);
+      }
+      h.burn = clamp(h.burn + (h.lit ? dt : -dt) / 0.6); h.fire = step(h.burn);
+      settle(h, dt);
+      h.kick = 1.5 * tap((time - h.tapped) / 0.8);
+      h.beat = pulseAt(pageTime() - h.d / 2600) + h.extra * (1 - step(age / 0.6));
+      h.pulse = Math.max(0, h.pop) * (1 + h.swell);
+      if (h.lit && Math.random() < dt * (h.main ? 6 : 0.6)) ember(h.x + (Math.random() - 0.5) * h.size * 0.5, h.y - h.size * 0.5, 2, (Math.random() - 0.5) * 50);
+    }
+    if (level > 0.03 && Math.random() < dt * (10 + level * 60)) ember(Math.random() * W, H * (1 - level * Math.random() * 0.8), Math.random() < 0.5 ? 0 : 1, (Math.random() - 0.5) * 60, -mix(60, 200, Math.random()) - level * 160);
+    for (const p of embers) {
+      p.age += dt; const swirl = Math.sin(p.y * 0.021 + p.seed) + Math.sin(p.y * 0.009 - time * 1.7 + p.seed * 2);
+      p.vx += (swirl * 130 + wind * 90 - p.vx * 1.3) * dt; p.vy += (-150 - p.vy) * 0.8 * dt;
+      p.x += p.vx * dt; p.y += p.vy * dt;
+    }
+    embers = embers.filter((p) => p.age < p.dur);
+    const zone = Math.round(clamp(level * 0.95, 0.12, 0.9) * 100);
+    if (zone !== update.zone) feed.style.height = (update.zone = zone) + '%';
+  }
+
+  /* ---------- Simulating and drawing ---------- */
+  const into = (t) => { gl.bindFramebuffer(gl.FRAMEBUFFER, t ? t.fbo : null); gl.viewport(0, 0, t ? t.w : canvas.width, t ? t.h : canvas.height); };
+  const run = (prog, t, values) => { into(t); prog.set(values); gl.drawArrays(gl.TRIANGLES, 0, 3); };
+  const quad = (prog, values) => { prog.set(values); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
+  const cursorSize = () => clamp(Math.min(W, H) * 0.068, 46, 62) * mouse.glow;
+
+  function simulate(dt) {
+    const res = [W, H], aspect = W / H, L = clamp(level), hand = cursorSize();
+    gl.bindVertexArray(flat); gl.disable(gl.BLEND);
+    // Where the heat comes from.
+    run(P.bed, T.emit, { time, aspect, gradual: colors.gradual[0], level: L, power: clamp(level / 0.06) });
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+    // Lit hearts burn across their whole width, and nothing holds the flames in.
+    for (const h of hearts) if (h.fire > 0.01) {
+      const s = h.size * h.pulse * S.HEART_ROOM, [x, y] = spotOf(h);
+      quad(P.emit, { aura: art.aura, whole: 1, time, seed: h.seed, fine: h.main ? 6 : 4, res, box: [x, y, s, s], turn: h.turn, heat: [0, 0, h.fire * ((h.main ? 0.95 : 1.9) + h.kick * 0.5), 0] });
+    }
+    if (hand > 3) quad(P.emit, { aura: art.aura, whole: 0, time, fine: 3.1, seed: 0.37, res, box: [mouse.x, mouse.y - hand * 0.5, hand * 1.05, hand * 0.7], turn: 0, heat: [0, 0, 0, 2.2] });
+    for (const b of blasts) { const s = 90 + b.t * 700, k = 1.9 * tap(b.t / 0.42); quad(P.emit, { aura: art.aura, whole: 0, time, fine: 3.1, seed: b.x / W, res, box: [b.x, b.y, s, s], turn: 0, heat: [b.side ? k : 0, b.side ? 0 : k, 0, 0] }); }
+    gl.disable(gl.BLEND);
+
+    const { vel, p, heat } = T;
+    run(P.advect, vel[1], { vel: vel[0], src: vel[0], dt, aspect }); vel.reverse();
+    run(P.force, vel[1], { vel: vel[0], heat: heat[0], dt, aspect, time, wind, level: L, px: vel[0].px, blast, hand: [mouse.x / H, 1 - mouse.y / H, clamp(mouse.vx / H, -2.5, 2.5) * mouse.glow, clamp(-mouse.vy / H, -2.5, 2.5) * mouse.glow] }); vel.reverse();
+    run(P.diverge, T.div, { vel: vel[0], heat: heat[0], px: vel[0].px });
+    for (let i = 0; i < 22; i++) { run(P.jacobi, p[1], { p: p[0], div: T.div, px: vel[0].px }); p.reverse(); }
+    run(P.project, vel[1], { p: p[0], vel: vel[0], px: vel[0].px }); vel.reverse();
+
+    run(P.advect, T.fwd, { vel: vel[0], src: heat[0], dt, aspect });
+    run(P.advect, T.back, { vel: vel[0], src: T.fwd, dt: -dt, aspect });
+    const burn = 0.6 * (L * L + 0.0009) ** -0.4;
+    run(P.sharpen, heat[1], { vel: vel[0], src: heat[0], fwd: T.fwd, back: T.back, emit: T.emit, cool: [burn, burn, 4.2, 4.6], dt, aspect, level: L, time, px: heat[0].px, keep: place === 'home' ? [0, 0, 0, 1] : [1, 1, 1, 1] }); heat.reverse();
+  }
+
+  // Ask the GPU how hot each heart is, and collect the answer a few frames later so nothing waits.
+  const HOT = 0.15, spots = new Float32Array(S.PROBES * 4), felt = new Uint8Array(S.PROBES * 4);
+  feel.last = feel.when = 0;
+  function feel() {
+    if (fence) {
+      if (gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED) return;
+      gl.deleteSync(fence); fence = null;
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pack); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, felt); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+      // Each reading vouches only for the time since the last one, and never for long, so one alone can't light a heart.
+      const since = Math.min(0.15, (performance.now() - feel.last) / 1000); feel.last = performance.now();
+      feel.asked.forEach((h, i) => {
+        h.touched = felt[i * 4] / 255;
+        if (h.touched > HOT) h.warm += 4 * since;
+        if (h.resting && feel.when > h.resting && h.touched < 0.1 && level < START + 0.03) h.resting = 0;
+      });
+      return;
+    }
+    feel.asked = hearts.slice(0, S.PROBES); feel.when = time;
+    feel.asked.forEach((h, i) => spots.set([(h.x + h.ox) / W, 1 - (h.y + h.oy + (h.main ? h.size * 0.22 : 0)) / H, (h.size * 0.6) / W, (h.size * 0.6) / H], i * 4));
+    gl.bindVertexArray(flat); gl.disable(gl.BLEND);
+    run(P.probe, T.probe, { heat: T.heat[0], spot: spots, count: [1, 1, 1, 1] });
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pack); gl.bufferData(gl.PIXEL_PACK_BUFFER, S.PROBES * 4, gl.STREAM_READ);
+    gl.readPixels(0, 0, S.PROBES, 1, gl.RGBA, gl.UNSIGNED_BYTE, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
+  }
+
+  // Is the great fire burning at this point? Only asked on a click, so it can wait for the answer.
+  function burningAt(x, y) {
+    if (!alive()) return false;
+    const spot = new Float32Array(S.PROBES * 4), px = new Uint8Array(4); spot.set([x / W, 1 - y / H, 14 / W, 14 / H]);
+    gl.bindVertexArray(flat); gl.disable(gl.BLEND);
+    run(P.probe, T.probe, { heat: T.heat[0], spot, count: [1, 1, 0, 0] });
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    return px[0] > 25;
+  }
+
+  function render() {
+    const res = [W, H], aspect = W / H, blur = T.blur;
+    gl.bindVertexArray(flat); gl.disable(gl.BLEND);
+    if (place === 'home') { into(null); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); return drawCursor(res, aspect); }
+    run(P.glow, T.glow, { heat: T.heat[0], vel: T.vel[0], level: clamp(level), ...colors, gradual: colors.gradual[0], aspect, time });
+    blur.forEach((b, i) => { const src = i ? blur[i - 1] : T.glow; run(P.shrink, b, { src, px: [src.px[0] * 1.5, src.px[1] * 1.5] }); });
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+    for (let i = blur.length - 1; i > 0; i--) run(P.grow, blur[i - 1], { src: blur[i], px: blur[i].px });
+    gl.disable(gl.BLEND);
+    run(P.final, null, { glow: T.glow, bloom: blur[0], time });
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    const room = S.HEART_ROOM, base = { ...art, res, solid: 0, vio: colors.vio, rest: colors.rest, clear: 0.45 * (passing ? passing.t : 1) };
+    // Hearts are light, not objects: the fire behind shows through them.
+    const heart = (h) => {
+      const s = h.size * h.pulse * room, [x, y] = spotOf(h);
+      quad(P.heart, { ...base, box: [x, y, s, s], turn: h.turn, n: 1, glyph: h.main ? 1 : 0, lit: h.fire, beat: clamp(h.beat + h.kick, 0, 2.5) });
+    };
+    for (const h of hearts) if (h.pulse > 0.02 && !h.main) heart(h);
+    embers.forEach((p, i) => { const a = p.age / p.dur; dotData.set([p.x, p.y, p.size, step(a * 5) * step((1 - a) * 1.5) * (0.65 + 0.35 * Math.sin(p.age * 23 + p.seed)), p.kind], i * 5); });
+    if (embers.length) {
+      gl.blendFunc(gl.ONE, gl.ONE); gl.bindVertexArray(dots); gl.bindBuffer(gl.ARRAY_BUFFER, dotBuf);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, dotData, 0, embers.length * 5);
+      P.ember.set({ res, dpr, ink: colors.ink }); gl.drawArrays(gl.POINTS, 0, embers.length);
+      gl.bindVertexArray(flat); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    }
+    if (passing) {
+      // Between pages, the scene is cut to the burning hole and the great heart stays on top of both.
+      const g = passing.box;
+      gl.blendFuncSeparate(gl.ONE, gl.SRC_ALPHA, gl.ZERO, gl.SRC_ALPHA);
+      P.burn.set({ edge: art.edge, t: passing.t, time, res, at: [g.x, H - g.y], from: g.size * 1.1, to: Math.hypot(W, H) * 3.2 });
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    }
+    if (hearts[0]?.main) heart(hearts[0]);
+    drawCursor(res, aspect);
+  }
+  // The burning cursor is on top of everything, on both pages and between them.
+  function drawCursor(res, aspect) {
+    gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_COLOR, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    P.hand.set({ heat: T.heat[0], one: colors.one, two: colors.two, hand: [mouse.x / W, 1 - mouse.y / H], aspect, time }); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    const s = cursorSize() * S.HEART_ROOM;
+    if (s < 1) return;
+    const seven = (c) => [...c, ...Array(7 - c.length).fill('#000000')].flatMap(rgb);
+    quad(P.heart, { ...art, res, box: [mouse.x, mouse.y, s, s], solid: 1, gradual: colors.gradual[0], turn: clamp(mouse.vx * 0.0003, -0.5, 0.5), dye: seven(flag.from), n: flag.from.length, next: seven(flag.to), m: flag.to.length, turned: step(flag.turned), fade: step(mouse.seen * 1.5), glyph: 0, lit: 0, beat: 0 });
+  }
+
+  let slow = 0, lag = 0, fresh = 5, strikes = 0; // seconds spent drawing slowly; frames to ignore after a change
+  function frame(now) {
+    raf = requestAnimationFrame(frame);
+    const gap = (now - last) / 1000; last = now;
+    const dt = clamp(gap, 0.002, 1 / 30) * (calm.matches ? 0.35 : 1);
+    const real = clamp(gap, 0, 0.25); // a first frame can be stamped earlier than its request
+    if (fresh > 0) fresh--;
+    else {
+      // One long frame is a hiccup, so each counts for at most a third of a second.
+      const count = (sum, limit) => (gap > limit ? sum + Math.min(gap, 0.35) : Math.max(0, sum - gap * 1.5));
+      if (place === 'home') { lag = count(lag, 0.045); if (lag > 1.5) { weak = true; strikes++; lag = 0; } }
+      else { slow = count(slow, 0.022); if (slow > 1 && quality > 0.45) { quality *= 0.8; slow = 0; fresh = 5; resize(); } }
+    }
+    if (place === 'home') {
+      if (weak) mouse.on = false;
+      // The home page only needs the canvas while there is a cursor to draw.
+      still = mouse.on || mouse.seen > 0 ? 0 : still + gap;
+      if (still > 1.5) { cancelAnimationFrame(raf); raf = 0; }
+    }
+    if (passing) {
+      passing.spent = passing.spent === undefined ? 0 : passing.spent + real;
+      const k = Math.min(1, passing.spent / 2.1);
+      passing.t = glide(passing.dir > 0 ? k : 1 - k);
+      if (k === 1) { const { done } = passing; if (passing.dir > 0) passing = null; done(); if (!running) return; }
+    }
+    update(dt, real);
+    if (alive()) {
+      // Two small steps instead of one big one: fast flames would otherwise leave evenly spaced ridges.
+      simulate(dt / 2); simulate(dt / 2); if (place === 'enter') feel(); render();
+    }
+  }
+  const spin = () => {
+    cancelAnimationFrame(raf); raf = 0; slow = lag = 0; fresh = 5;
+    // On the home page there is nothing to draw until there is a cursor.
+    if (!running || document.hidden || (place === 'home' && !mouse.on && !mouse.seen)) return;
+    if (!T) resize();
+    last = performance.now(); raf = requestAnimationFrame(frame);
+  };
+  // A slow spell may pass, so a slow browser gets a second chance at the burning cursor, but not a third.
+  const forgive = () => { if (strikes < 2) weak = false; };
+
+  /* ---------- Input ---------- */
+  const track = (e) => {
+    const ui = e.target.closest?.('.ui');
+    if (!ui && !calm.matches) for (const h of hearts) if (Math.hypot(h.x - e.clientX, h.y - e.clientY) < h.size * 0.75) brush(h, e.movementX || 0, e.movementY || 0);
+    // Only a mouse becomes the burning heart. A finger just touches things.
+    if (e.pointerType !== 'mouse') { mouse.on = false; return; }
+    const arrived = !mouse.on;
+    mouse.x = e.clientX; mouse.y = e.clientY; if (arrived) { mouse.px = mouse.x; mouse.py = mouse.y; mouse.vx = mouse.vy = 0; }
+    mouse.on = !ui && !(weak && place === 'home');
+    if (running && !raf && mouse.on) { resize(); spin(); }
+  };
+  for (const t of ['pointermove', 'pointerdown', 'pointerup']) addEventListener(t, track, { passive: true });
+  addEventListener('pointercancel', () => (mouse.on = false));
+  document.documentElement.addEventListener('pointerleave', () => (mouse.on = false));
+  feed.addEventListener('click', (e) => e.detail ? stoke(e.clientX, e.clientY) : stoke(W * mix(0.2, 0.8, Math.random()), H * 0.95));
+  // Flames wander outside the feed button, and clicking them counts too.
+  room.addEventListener('click', (e) => { if (e.target === room && burningAt(e.clientX, e.clientY)) stoke(e.clientX, e.clientY); });
+  document.addEventListener('visibilitychange', () => { forgive(); spin(); });
+  addEventListener('resize', () => {
+    if (place === 'home') { if (raf) resize(); return; }
+    // The great heart carries on from where it is on screen, even between pages, whose shared spot has moved too.
+    const at = hearts[0] && spotOf(hearts[0]);
+    resize(); fresh = 5;
+    if (passing) passing.box = middle($('gate').getBoundingClientRect());
+    layout();
+    if (at) { const to = spotOf(hearts[0]); hearts[0].ox += at[0] - to[0]; hearts[0].oy += at[1] - to[1]; }
+  });
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); chill(LOST); });
+  canvas.addEventListener('webglcontextrestored', () => { try { setup(); resize(); chill(); fresh = 5; } catch (e) { console.error(e); chill(NEVER); } });
+
+  /* ---------- Color panel ---------- */
+  const panel = $('panel'), dye = $('dye');
+  const TABS = { both: 'Both', ...FIRES }, LONG = { one: 'First fire', two: 'Second fire', hearts: 'Hearts’ fire' };
+  let tab = 'both';
+  const radios = (name, items, body) => items.map(([v, label]) => `<label><input type="radio" name="${name}" value="${v}"><span>${body}${label}</span></label>`).join('');
+  panel.innerHTML = `<fieldset><legend>Colors</legend><div class="tabs">${radios('tab', Object.entries(TABS), '')}</div></fieldset>
+    <fieldset><legend class="sr">Palette</legend><div class="modes">${radios('mode', [...Object.keys(PALETTES), 'Custom'].map((n) => [n, n]), '<i></i>')}</div></fieldset>
+    <div id="folds">${Object.keys(FIRES).map((k) => `<div class="fold" data-key="${k}"><fieldset><legend>${LONG[k]}</legend><div class="bands">${['edge', 'outer flame', 'inner flame', 'core'].map((n, i) => `<input type="color" data-band="${i}" aria-label="${LONG[k]}, ${n}">`).join('')}</div></fieldset></div>`).join('')}</div>
+    <label class="see"><input type="checkbox" id="gradual"> Gradual colors</label><button type="button" id="douse">Let it die down</button>`;
+  const slots = () => (tab === 'both' ? ['one', 'two'] : [tab]);
+  // Every color spreads over its neighbours like a Gaussian, so swatches have no creases either.
+  const melt = (f, x) => { let sum = 0; const c = [0, 0, 0]; f.forEach((h, i) => { const w = Math.exp(-(((x - i) / 0.6) ** 2)); sum += w; for (let k = 0; k < 3; k++) c[k] += parseInt(h.slice(1 + k * 2, 3 + k * 2), 16) * w; }); return `rgb(${c.map((v) => Math.round(v / sum)).join(' ')})`; };
+  const blend = (f) => `linear-gradient(90deg, ${look.gradual ? Array.from({ length: 41 }, (_, i) => melt(f, (i / 40) * (f.length - 1))) : f.map((c, i) => `${c} ${(i / f.length) * 100}% ${((i + 1) / f.length) * 100}%`)})`;
+  // Swatches show exactly what the open tab would get from each palette.
+  const swatch = (name) => {
+    if (tab === 'one' || tab === 'two') return flames(tab, name)[0];
+    if (name === 'Custom') return tab === 'both' ? join(look.custom.one, look.custom.two) : look.custom.hearts;
+    return PALETTES[name].flag ?? join(PALETTES[name].one, PALETTES[name].two);
+  };
+  // Swatches melt from one set of colors into the next.
+  const paint = (el, css) => {
+    if (el.dataset.now === css) return;
+    const top = document.createElement('b'); top.style.background = css; el.append(top);
+    if (el.dataset.now) top.animate({ opacity: [0, 1] }, 400).finished.then(() => { while (el.firstChild !== top && top.parentNode) el.firstChild.remove(); }, () => {});
+    el.dataset.now = css;
+  };
+  const show = () => {
+    $('gradual').checked = look.gradual;
+    for (const el of panel.querySelectorAll('[name=tab]')) el.checked = el.value === tab;
+    for (const el of panel.querySelectorAll('[name=mode]')) { el.checked = slots().every((k) => look.pick[k] === el.value); paint(el.nextSibling.firstChild, blend(swatch(el.value))); }
+    for (const f of panel.querySelectorAll('[data-key]')) {
+      const k = f.dataset.key;
+      const on = slots().includes(k) && look.pick[k] === 'Custom';
+      f.classList.toggle('open', on); f.inert = !on;
+      f.querySelectorAll('input').forEach((el, i) => (el.value = look.custom[k][i]));
+    }
+  };
+  show();
+  const isOpen = () => !panel.inert;
+  // The first time, let the browser draw the panel unseen before it moves, so its animation starts on a free frame.
+  const beat = () => new Promise(requestAnimationFrame);
+  let warm;
+  const open = async (on) => {
+    panel.inert = !on; dye.setAttribute('aria-expanded', on);
+    if (on) await (warm ??= (async () => { panel.classList.add('warm'); for (let i = 0; i < 3; i++) await beat(); panel.classList.remove('warm'); await beat(); })());
+    panel.classList.toggle('open', !panel.inert);
+  };
+  dye.addEventListener('click', () => open(!isOpen()));
+  panel.addEventListener('submit', (e) => e.preventDefault());
+  panel.addEventListener('input', (e) => {
+    const key = e.target.closest('[data-key]')?.dataset.key;
+    if (key) look.custom[key][e.target.dataset.band] = e.target.value;
+    else if (e.target.id === 'gradual') look.gradual = e.target.checked;
+    else if (e.target.name === 'tab') { tab = e.target.value; return show(); }
+    else if (e.target.name === 'mode') for (const k of slots()) look.pick[k] = e.target.value;
+    save(); show();
+  });
+  $('douse').addEventListener('click', douse);
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && isOpen()) { open(false); dye.focus(); } });
+  room.addEventListener('pointerdown', (e) => { if (!e.target.closest('.ui')) open(false); });
+
+  function douse() {
+    target = START;
+    for (const h of hearts) { h.lit = false; h.warm = 0; h.resting = time + 1e-6; label(h); }
+  }
+
+  const middle = (b) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2, size: b.width });
+
+  const quench = () => { level = levelV = asked = goal = target = 0; rises = []; embers = []; blasts = []; hearts = []; passing = null; pen.textContent = ''; };
+  const now = () => { if (alive()) { update(0.001); simulate(0.001); render(); } };
+
+  try { if (gl) setup(); } catch (e) { console.error(e); gl = null; }
+  if (!gl) chill(NEVER);
+  return {
+    get cold() { return !alive(); },
+    get heartLit() { return !!hearts[0]?.lit; },
+    get great() { return hearts[0]; },
+    // The fire page. From the home page it takes over that page's heart: its place, movement and brightness.
+    start(from, moving, bright = 1) {
+      quench(); running = true; place = 'enter'; target = START; freed = !from;
+      resize(); layout();
+      if (from) { hearts[0].shared = true; hearts[0].extra = (bright - 1) / 0.13; inherit(hearts[0], moving); }
+      if (from && alive() && !calm.matches) { room.classList.add('burning'); passing = { dir: 1, t: 0, box: middle(from) }; }
+      now(); spin();
+    },
+    // Burns between the pages: dir 1 opens onto the fire, -1 closes back over it while it still burns.
+    pass(dir, from) {
+      open(false);
+      if (!alive() || calm.matches) return Promise.all([room, canvas].map((el) => el.animate({ opacity: dir > 0 ? [0, 1] : [1, 0] }, 500).finished));
+      if (dir < 0) for (const h of hearts) h.lit = false;
+      else return new Promise((done) => (passing.done = done));
+      return new Promise((done) => (passing = { dir, t: 1, box: middle(from), done }));
+    },
+    // The home page: nothing but the burning cursor, and only for a mouse.
+    rest() {
+      quench(); place = 'home'; still = 0; slow = lag = 0; fresh = 5; forgive(); room.classList.remove('burning');
+      running = !!gl && matchMedia('(hover: hover) and (pointer: fine)').matches;
+      if (T) now(); // clears the canvas
+      if (!running) { cancelAnimationFrame(raf); raf = 0; } else if (!raf) spin();
+    },
+  };
+}

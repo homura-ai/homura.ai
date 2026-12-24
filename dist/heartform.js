@@ -1,0 +1,59 @@
+// Builds the heart's textures: its outline and glyph, and its soft glow.
+import { HEART } from './heart.js';
+import { HEART_ROOM } from './shaders.js';
+
+function paint(size, draw) {
+  const c = document.createElement('canvas'); c.width = c.height = size;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.scale(size / 108, size / 108); g.translate(4, 4); draw(g, size);
+  return g.getImageData(0, 0, size, size).data;
+}
+// Centred on its ink, at the heart's centre of mass.
+const glyph = (g) => {
+  g.fillStyle = '#fff'; g.font = '40px Boku, serif'; g.textAlign = 'left';
+  const m = g.measureText('炎');
+  g.fillText('炎', 50 + (m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 2, 50 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
+};
+
+// A true Gaussian blur of an image's alpha, as values from 0 to 1.
+function blur(px, size, sigma) {
+  const R = Math.ceil(sigma * 4), kernel = Array.from({ length: 2 * R + 1 }, (_, i) => Math.exp(-((i - R) ** 2) / (2 * sigma * sigma)));
+  const sum = kernel.reduce((a, b) => a + b), half = new Float32Array(size * size), out = new Float32Array(size * size);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) { let t = 0; for (let i = Math.max(-R, -x); i <= R && x + i < size; i++) t += kernel[i + R] * px[(y * size + x + i) * 4 + 3]; half[y * size + x] = t / sum / 255; }
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) { let t = 0; for (let i = Math.max(-R, -y); i <= R && y + i < size; i++) t += kernel[i + R] * half[(y + i) * size + x]; out[y * size + x] = t / sum; }
+  return out;
+}
+
+export function heartTextures(gl) {
+  gl.getExtension('EXT_color_buffer_float'); // needed to build mipmaps of the surface
+  const S = 512, out = new Uint8Array(S * S * 4);
+  // The glyph, softened once (green) and as a wide glow (blue).
+  const a = paint(S, (g) => g.fill(new Path2D(HEART))), sign = paint(S, glyph), b = blur(sign, S, 1.6), c = blur(sign, S, 8);
+  for (let i = 0; i < S * S; i++) out.set([a[i * 4 + 3], b[i] * 255, c[i] * 255, 255], i * 4);
+
+  const make = (fill) => {
+    const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); fill();
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    return t;
+  };
+  // The heart as light: its shape under one Gaussian blur.
+  const A = 256, k = A / 108 / HEART_ROOM, solid = paint(A, (g) => { g.setTransform(k, 0, 0, k, A / 2, A / 2); g.translate(-50, -50); g.fill(new Path2D(HEART)); });
+  const glow = new Float32Array(A * A * 4).fill(1);
+  blur(solid, A, (0.07 * A) / HEART_ROOM).forEach((x, i) => (glow[i * 4] = x));
+  // Distance to the outline over a square three hearts wide, blurred so its corners become curves.
+  const D = 192, path = document.createElementNS('http://www.w3.org/2000/svg', 'path'); path.setAttribute('d', HEART);
+  const far = path.getTotalLength(), line = Array.from({ length: 400 }, (_, i) => { const p = path.getPointAtLength((i / 400) * far); return [(p.x - 50) / 108, (p.y - 50) / 108]; });
+  const inside = paint(D, (g) => { const z = D / 108 / 3; g.setTransform(z, 0, 0, z, D / 2, D / 2); g.translate(-50, -50); g.fill(new Path2D(HEART)); }), gap = new Float32Array(D * D * 4);
+  for (let y = 0; y < D; y++) for (let x = 0; x < D; x++) {
+    const X = ((x + 0.5) / D - 0.5) * 3, Y = ((y + 0.5) / D - 0.5) * 3, i = (y * D + x) * 4; let best = 9;
+    for (const [a, b] of line) best = Math.min(best, (a - X) ** 2 + (b - Y) ** 2);
+    gap[i + 3] = Math.sqrt(best) * (inside[i + 3] > 127 ? -255 : 255);
+  }
+  const edge = new Float32Array(D * D * 4); blur(gap, D, D * 0.022).forEach((x, i) => (edge[i * 4] = x));
+  return {
+    edge: make(() => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, D, D, 0, gl.RGBA, gl.FLOAT, edge)),
+    aura: make(() => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, A, A, 0, gl.RGBA, gl.FLOAT, glow)),
+    shape: make(() => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, S, S, 0, gl.RGBA, gl.UNSIGNED_BYTE, out)),
+  };
+}

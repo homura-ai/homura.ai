@@ -39,5 +39,8 @@ const pages = {
 };
 const render = (view, preload = '') => Object.entries({ view, preload, ...pages[view], pages: JSON.stringify(pages) }).reduce((s, [k, v]) => s.replaceAll(`{{${k}}}`, v), page);
 writeFileSync(dist + 'index.html', render('home', '<link rel="preload" href="/heart-light.webp" as="image" crossorigin>\n<link rel="preload" href="/heart-glyph.webp" as="image">\n'));
+// Opened directly, the fire page asks for everything at once instead of finding each file through the one before it.
+// The home page loads the same files itself, once it is idle.
+const ready = ['fire.js', 'shaders.js', 'gl.js', 'heartform.js', 'heart.js', 'motion.js'].map((f) => `<link rel="modulepreload" href="/${f}">\n`).join('') + '<link rel="preload" href="/fonts/boku.woff2" as="font" type="font/woff2" crossorigin>\n';
 // Hosts differ in which of these they serve for /enter.
-for (const f of ['enter.html', 'enter/index.html']) writeFileSync(dist + f, render('enter'));
+for (const f of ['enter.html', 'enter/index.html']) writeFileSync(dist + f, render('enter', ready));

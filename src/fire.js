@@ -226,7 +226,7 @@ export async function createScene({ calm }) {
       for (const at of [0.2, 0.5, 0.8]) stoke(W * at, H * 0.97, 0.025);
       boom(h.x, h.y, 26, 0.55);
     }
-    if (h.main && h.lit && !calm.matches) for (const o of hearts) { if (o !== h) { const f = 900 / (1 + o.d / 220); shove(o, ((o.x - h.x) / o.d) * f, ((o.y - h.y) / o.d) * f); } }
+    if (h.main && h.lit && !calm.matches) for (const o of hearts) { if (o !== h) { const f = 400 / (1 + o.d / 220); shove(o, ((o.x - h.x) / o.d) * f, ((o.y - h.y) / o.d) * f); } }
     if (h.lit) burst(h.x, h.y, h.size, 2, h.main ? 40 : 8);
   }
   function stoke(x, y, more = 0.075) {

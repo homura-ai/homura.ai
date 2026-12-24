@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Homura 炎</title>
+<meta name="description" content="The fire of Homura. Feed it, and see what catches.">
+<link rel="canonical" href="https://homura.ai/enter">
+<meta property="og:title" content="Homura 炎">
+<meta property="og:description" content="The fire of Homura. Feed it, and see what catches.">
+<meta property="og:url" content="https://homura.ai/enter">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/chancery.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="modulepreload" href="/fire.js">
+<link rel="modulepreload" href="/shaders.js">
+<link rel="modulepreload" href="/gl.js">
+<link rel="modulepreload" href="/heartform.js">
+<link rel="modulepreload" href="/heart.js">
+<link rel="modulepreload" href="/motion.js">
+<link rel="preload" href="/fonts/boku.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<script type="application/json" id="pages">{"home":{"path":"/","title":"Homura","description":"I am Homura. It is I, Earth’s foremost Axis-Aligned Arch-Wizard, the Witch of Absolution, the nascent arcane promulgatory master of combustive magic, the omnipotent wielder of the ultimate cosmic power: the power to alter time itself!"},"enter":{"path":"/enter","title":"Homura 炎","description":"The fire of Homura. Feed it, and see what catches."}}</script>
+<script type="module" src="/app.js"></script>
+</head>
+<body data-view="enter" data-fresh>
+
+<main id="home">
+  <h1>I am Homura.</h1>
+  <a id="gate" href="/enter" aria-label="Enter"><i></i></a>
+  <p>It is I, Earth’s foremost <span class="whole">Axis-Aligned</span> <span class="whole">Arch-Wizard,</span> the Witch of Absolution, the nascent arcane promulgatory master of combustive magic, the omnipotent wielder of the ultimate cosmic power: the power to alter time itself!</p>
+</main>
+
+<canvas id="scene" aria-hidden="true"></canvas>
+
+<main id="enter">
+  <h1 class="sr">Homura: the fire</h1>
+  <button id="feed" type="button" aria-label="Feed the fire"></button>
+  <div id="hearts"></div>
+  <a id="back" class="ui" href="/">Back</a>
+  <button id="dye" class="ui" type="button" aria-expanded="false" aria-controls="panel">Change the fire</button>
+  <form id="panel" class="ui" inert></form>
+  <p id="cold" role="status"></p>
+  <noscript>The fire needs JavaScript to burn.</noscript>
+</main>
+
+<div id="toast" role="status"></div>
+</body>
+</html>
