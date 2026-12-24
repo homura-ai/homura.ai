@@ -1,9 +1,11 @@
 // node build.mjs [folder]: writes the finished static site to dist/, or to the given folder
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { HEART } from './src/heart.mjs';
 import { step } from './src/motion.js';
 const here = new URL('.', import.meta.url).pathname;
 const dist = process.argv[2] ? process.argv[2].replace(/\/*$/, '/') : here + 'dist/';
+// The folder is emptied first, so it must be new, empty or an earlier build.
+if (existsSync(dist) && readdirSync(dist).length && !['fire.js', 'heartform.js'].every((f) => existsSync(dist + f))) throw new Error(`${dist} holds something other than a build of this site`);
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(dist + 'enter', { recursive: true });
 cpSync(here + 'public', dist, { recursive: true });
@@ -30,6 +32,12 @@ const smooth = (css) => css
 writeFileSync(dist + 'style.css', smooth(readFileSync(here + 'src/style.css', 'utf8')));
 
 const page = readFileSync(here + 'src/page.html', 'utf8');
-const render = (o) => Object.entries(o).reduce((s, [k, v]) => s.replaceAll(`{{${k}}}`, v), page);
-writeFileSync(dist + 'index.html', render({ preload: '<link rel="preload" href="/heart-light.webp" as="image" crossorigin>\n<link rel="preload" href="/heart-glyph.webp" as="image">\n', view: 'home', path: '/', title: 'Homura', description: 'I am Homura. It is I, Earth’s foremost Axis-Aligned Arch-Wizard, the Witch of Absolution, the nascent arcane promulgatory master of combustive magic, the omnipotent wielder of the ultimate cosmic power: the power to alter time itself!' }));
-writeFileSync(dist + 'enter/index.html', render({ preload: '', view: 'enter', path: '/enter', title: 'Homura 炎', description: 'The fire of Homura. Feed it, and see what catches.' }));
+// app.js reads the same details from the page when it changes page without a reload.
+const pages = {
+  home: { path: '/', title: 'Homura', description: 'I am Homura. It is I, Earth’s foremost Axis-Aligned Arch-Wizard, the Witch of Absolution, the nascent arcane promulgatory master of combustive magic, the omnipotent wielder of the ultimate cosmic power: the power to alter time itself!' },
+  enter: { path: '/enter', title: 'Homura 炎', description: 'The fire of Homura. Feed it, and see what catches.' },
+};
+const render = (view, preload = '') => Object.entries({ view, preload, ...pages[view], pages: JSON.stringify(pages) }).reduce((s, [k, v]) => s.replaceAll(`{{${k}}}`, v), page);
+writeFileSync(dist + 'index.html', render('home', '<link rel="preload" href="/heart-light.webp" as="image" crossorigin>\n<link rel="preload" href="/heart-glyph.webp" as="image">\n'));
+// Hosts differ in which of these they serve for /enter.
+for (const f of ['enter.html', 'enter/index.html']) writeFileSync(dist + f, render('enter'));

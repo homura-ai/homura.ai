@@ -168,13 +168,13 @@ void main() {
 // How much flame is on each heart: one pixel per heart, averaged over two rings around its middle.
 export const PROBES = 64;
 export const PROBE = `${HEAD}
-uniform sampler2D u_heat; uniform vec4 u_spot[${PROBES}]; // centre, then ring radius, all in 0..1 screen units
+uniform sampler2D u_heat; uniform vec4 u_count, u_spot[${PROBES}]; // centre, then ring radius, all in 0..1 screen units
 void main() {
   vec4 s = u_spot[int(gl_FragCoord.x)]; float sum = 0.;
   for (int i = 0; i < 16; i++) {
     float a = float(i) * .7854 + .39, r = i < 8 ? 1. : .5;
     vec4 h = texture(u_heat, s.xy + vec2(cos(a), sin(a)) * s.zw * r);
-    sum += min(h.x + h.y + h.z + h.w, 1.);
+    sum += min(dot(h, u_count), 1.);
   }
   o = vec4(sum / 16.);
 }`;
@@ -230,7 +230,15 @@ void main() {
 // the same shape and fade, wearing the fire's colours.
 export const HEART_ROOM = 2; // the quad is this much wider than the heart, to hold the fade
 export const HEART_FS = `${HEAD.replace('in vec2 v;', 'in vec2 v; in vec2 q;')}${NOISE}${TONE}${SOFT}
-uniform sampler2D u_shape, u_aura; uniform vec3 u_dye[7]; uniform int u_n; uniform float u_glyph, u_lit, u_beat, u_solid, u_gradual, u_clear, u_fade; uniform vec3 u_vio[4], u_rest;
+uniform sampler2D u_shape, u_aura; uniform vec3 u_dye[7], u_next[7]; uniform int u_n, u_m; uniform float u_turned; uniform float u_glyph, u_lit, u_beat, u_solid, u_gradual, u_clear, u_fade; uniform vec3 u_vio[4], u_rest;
+// The cursor's stripes. Gradual: every colour spreads softly over its neighbours. Striped: each keeps to its band.
+vec3 flag(vec3 dye[7], int n, float y) {
+  float f = (y - .226) / mix(.6, .66, u_gradual); f = mix(clamp(f, 0., 1.), f, u_gradual); // every stripe lands where the heart is solid enough to show it
+  float spread = mix(.08, .62, u_gradual), g = mix(floor(f * float(n) * .999), f * float(n - 1), u_gradual), sum = 0.;
+  vec3 c = vec3(0.);
+  for (int i = 0; i < n; i++) { float k = (g - float(i)) / spread, w = exp(-.5 * k * k); c += dye[i] * w; sum += w; }
+  return c / max(sum, 1e-6);
+}
 void main() {
   vec2 e = (q - .5) * ${HEART_ROOM.toFixed(2)} + .5, t = vec2(e.x, 1. - e.y);
   vec4 s = texture(u_shape, t);
@@ -239,12 +247,7 @@ void main() {
   float a = .95 * soft(u_aura, vec2(q.x, 1. - q.y)) * exp(-1.3 * dot(mid, mid)); // .95 is the opacity at the middle
   a *= 1. + (hash(gl_FragCoord.xy) - .5) * .012; // hides the 256 steps of the screen's own brightness
   if (u_solid > .5) {
-    float f = (t.y - 0.226) / mix(.6, .66, u_gradual); f = mix(clamp(f, 0., 1.), f, u_gradual); // every stripe lands where the heart is solid enough to show it
-    // Gradual: every colour spreads softly over its neighbours. Striped: each keeps to its own band.
-    float spread = mix(.08, .62, u_gradual), g = mix(floor(f * float(u_n) * .999), f * float(u_n - 1), u_gradual), sum = 0.;
-    vec3 dye = vec3(0.);
-    for (int i = 0; i < u_n; i++) { float k = (g - float(i)) / spread, w = exp(-.5 * k * k); dye += u_dye[i] * w; sum += w; }
-    dye /= sum;
+    vec3 dye = mix(flag(u_dye, u_n, t.y), flag(u_next, u_m, t.y), u_turned);
     o = vec4(pow(dye, vec3(1. / 2.2)), 1.) * a * u_fade; return;
   }
   // Hearts wear their own fire's colours: a calm one at rest, a brighter one when lit.
