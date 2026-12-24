@@ -37,19 +37,18 @@ export function heartTextures(gl) {
     gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     return t;
   };
-  // The heart as light: a softly blurred copy (red) and a wide glow (green), with no hard shape in either.
-  const A = 256, glow = new Uint8Array(A * A * 4);
-  [0.045, 0.2].forEach((blur, channel) => {
-    const soft = document.createElement('canvas'); soft.width = soft.height = A;
-    const g = soft.getContext('2d', { willReadFrequently: true }), k = A / 108 / HEART_ROOM;
-    // Drawn off-canvas, so only its shadow lands here.
-    g.shadowColor = '#fff'; g.shadowBlur = A * blur; g.shadowOffsetX = A * 2;
-    g.setTransform(k, 0, 0, k, A / 2 - A * 2, A / 2); g.translate(-50, -50); g.fill(new Path2D(HEART));
-    const px = g.getImageData(0, 0, A, A).data;
-    for (let i = 0; i < px.length; i += 4) glow[i + channel] = px[i + 3];
+  // The heart as light: the shape blurred by three true Gaussians (narrow, middle, wide). Added together they
+  // fall off without a step anywhere, so no edge shows.
+  const A = 192, k = A / 108 / HEART_ROOM, solid = paint(A, (g) => { g.setTransform(k, 0, 0, k, A / 2, A / 2); g.translate(-50, -50); g.fill(new Path2D(HEART)); });
+  const glow = new Float32Array(A * A * 4).fill(1);
+  [0.04, 0.085, 0.17].forEach((width, channel) => {
+    const sigma = (width * A) / HEART_ROOM, R = Math.ceil(sigma * 3), kernel = Array.from({ length: 2 * R + 1 }, (_, i) => Math.exp(-((i - R) ** 2) / (2 * sigma * sigma)));
+    const sum = kernel.reduce((a, b) => a + b), half = new Float32Array(A * A);
+    for (let y = 0; y < A; y++) for (let x = 0; x < A; x++) { let t = 0; for (let i = Math.max(-R, -x); i <= R && x + i < A; i++) t += kernel[i + R] * solid[(y * A + x + i) * 4 + 3]; half[y * A + x] = t / sum / 255; }
+    for (let y = 0; y < A; y++) for (let x = 0; x < A; x++) { let t = 0; for (let i = Math.max(-R, -y); i <= R && y + i < A; i++) t += kernel[i + R] * half[(y + i) * A + x]; glow[(y * A + x) * 4 + channel] = t / sum; }
   });
   return {
-    aura: make(() => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, A, A, 0, gl.RGBA, gl.UNSIGNED_BYTE, glow)),
+    aura: make(() => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, A, A, 0, gl.RGBA, gl.FLOAT, glow)),
     shape: make(() => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, S, S, 0, gl.RGBA, gl.UNSIGNED_BYTE, out)),
     form: make(() => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, N, N, 0, gl.RGBA, gl.FLOAT, form)),
   };

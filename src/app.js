@@ -1,32 +1,24 @@
 const $ = (id) => document.getElementById(id);
-const body = document.body, iris = $('iris'), toast = $('toast');
+const body = document.body, toast = $('toast');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const TITLES = { home: 'Homura', enter: 'Homura 炎' };
 let scene, loading, busy = false;
 
 const load = () => (loading ??= import('./fire.js').then((m) => m.createScene({ calm })).then((s) => (scene = s)));
 
-// Where the burning heart opens: over the home page's heart.
-const burnFrom = async (dir) => {
-  const box = $('gate').getBoundingClientRect();
-  return (await import('./burn.js')).burn(dir, box, calm.matches);
-};
-
 async function go(view, push = true) {
   if (busy || body.dataset.view === view) return;
   busy = true;
   hush();
   if (push) try { history.pushState(null, '', view === 'enter' ? '/enter' : '/'); } catch {}
-  if (view === 'enter') {
-    await Promise.all([load(), burnFrom(1)]);
-    body.dataset.view = 'enter';
-    scene.start();
-    iris.style.display = 'none';
-  } else {
-    await scene?.stop();
-    body.dataset.view = 'home';
-    await burnFrom(-1);
-  }
+  await load();
+  // Both pages are on screen while one burns into the other. The heart in the middle belongs to both.
+  body.dataset.moving = view;
+  const box = $('gate').getBoundingClientRect();
+  if (view === 'enter') { scene.start(box); await scene.pass(1, box); }
+  else { await scene.pass(-1, box); scene.stop(); }
+  body.dataset.view = view;
+  delete body.dataset.moving;
   document.title = TITLES[view];
   busy = false;
   const want = location.pathname.startsWith('/enter') ? 'enter' : 'home';
@@ -55,5 +47,5 @@ function arm() {
 for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { hush(); arm(); });
 
 if (body.dataset.view === 'enter') load().then((s) => s.start());
-else (window.requestIdleCallback ?? setTimeout)(() => { import('./fire.js'); import('./burn.js').then((m) => m.prepare()); });
+else (window.requestIdleCallback ?? setTimeout)(() => load());
 arm();

@@ -40,20 +40,24 @@ void main() {
   o = vec4(heat * (1. - side), heat * side, 0., 0.);
 }`;
 export const EMIT = `${HEAD.replace('in vec2 v;', 'in vec2 v; in vec2 q;')}${NOISE}
-uniform sampler2D u_shape; uniform vec4 u_heat; uniform float u_time, u_soft;
+uniform vec4 u_heat; uniform float u_time, u_seed;
 void main() {
-  float s = u_soft > .5 ? smoothstep(1., 0., length(q - .5) * 2.) : smoothstep(.08, .95, texture(u_shape, vec2(q.x, 1. - q.y)).r);
-  s *= u_soft > .5 || u_time == 0. ? 1. : smoothstep(.1, .62, q.y);
-  o = u_heat * s * (u_soft > .5 ? 1. : .5 + .75 * noise(q * vec2(6., 4.) + vec2(u_heat.x * 9., -u_time * 5.)));
+  // A soft, uneven ember bed: no outline, so nothing gets printed into the smoke above it.
+  float r = length(q - .5) * 2., n = fbm(q * 3.1 + vec2(u_seed * 37., u_seed * 11. - u_time * 1.7));
+  o = u_heat * exp(-r * r * 3.2) * smoothstep(1., .7, r) * (.35 + 1.3 * n);
 }`;
 export const ADVECT = `${HEAD}
 uniform sampler2D u_vel, u_src; uniform float u_dt, u_aspect;
-void main() { o = texture(u_src, v - u_dt * texture(u_vel, v).xy / vec2(u_aspect, 1.)); }`;
+// Follow the flow through its midpoint, so curved paths stay smooth.
+void main() {
+  vec2 k = u_dt / vec2(u_aspect, 1.), m = v - .5 * k * texture(u_vel, v).xy;
+  o = texture(u_src, v - k * texture(u_vel, m).xy);
+}`;
 // MacCormack step: advect forward, back, and correct the blur, so the flames keep their fine edges.
 export const SHARPEN = `${HEAD}${NOISE}
 uniform sampler2D u_vel, u_src, u_fwd, u_back, u_emit; uniform vec4 u_cool; uniform float u_dt, u_aspect, u_level, u_main, u_time; uniform vec2 u_px;
 void main() {
-  vec2 at = v - u_dt * texture(u_vel, v).xy / vec2(u_aspect, 1.);
+  vec2 k = u_dt / vec2(u_aspect, 1.), at = v - k * texture(u_vel, v - .5 * k * texture(u_vel, v).xy).xy;
   vec4 c = texture(u_fwd, v) + .5 * (texture(u_src, v) - texture(u_back, v));
   vec2 g = (floor(at / u_px - .5) + .5) * u_px;
   vec4 a = texture(u_src, g), b = texture(u_src, g + vec2(u_px.x, 0.)), d = texture(u_src, g + vec2(0., u_px.y)), e = texture(u_src, g + u_px);
@@ -65,14 +69,16 @@ void main() {
   float gap = noise(p) * .6 + noise(p * 2.7 + 7.) * .4;
   cool *= .3 + 3.2 * gap * gap;
   float dx = (v.x - .5) * u_aspect / u_main;
-  cool.z = mix(cool.z, cool.z * .3, exp(-dx * dx * 2.5) * smoothstep(.5 - u_main * .5, .5, v.y));
+  cool.z = mix(cool.z, cool.z * .42, exp(-dx * dx * 2.5) * smoothstep(.5 - u_main * .5, .5, v.y));
   c = max(c - u_dt * (cool * (.55 + .45 * c) + 4. * max(c - .95, 0.)), 0.);
   vec4 fresh = texture(u_emit, v); o = max(c, fresh);
+  // Small flames take up heat gradually; adding it in one step would stamp a copy of the source every frame.
+  o.zw = c.zw + max(fresh.zw - c.zw, 0.) * (1. - exp(-u_dt * 14.));
   // Where the two fires meet they share their heat rather than adding it up.
   o.xy *= max(c.x + c.y, fresh.x + fresh.y) / max(o.x + o.y, 1e-4);
 }`;
 export const FORCE = `${HEAD}${NOISE}
-uniform sampler2D u_vel, u_heat, u_solid; uniform float u_dt, u_aspect, u_time, u_wind, u_level; uniform vec2 u_px;
+uniform sampler2D u_vel, u_heat; uniform float u_dt, u_aspect, u_time, u_wind, u_level; uniform vec2 u_px;
 uniform vec4 u_hand; uniform vec4 u_blast; // xy, then velocity / xy, strength, radius
 float curl(vec2 p) {
   return texture(u_vel, p + vec2(u_px.x, 0.)).y - texture(u_vel, p - vec2(u_px.x, 0.)).y
@@ -83,17 +89,17 @@ void main() {
   float hot = min(h.x + h.y + h.z + h.w, 1.3);
   vec2 g = vec2(abs(curl(v + vec2(u_px.x, 0.))) - abs(curl(v - vec2(u_px.x, 0.))), abs(curl(v + vec2(0., u_px.y))) - abs(curl(v - vec2(0., u_px.y))));
   float w = curl(v);
-  u += u_dt * 14. * (g / (length(g) + 1e-4)).yx * vec2(1., -1.) * w;
+  u += u_dt * 4. * (g / (length(g) + 1e-4)).yx * vec2(1., -1.) * w;
   vec2 p = vec2(v.x * u_aspect, v.y);
   u.y += u_dt * hot * mix(1.7, 3.1, u_level);
-  u.y += u_dt * (h.z + h.w) * 1.6;
+  u.y += u_dt * (h.z * .9 + h.w) * 1.6;
   float k = mix(20., 8., u_level);
   u += u_dt * hot * 11. * (vec2(noise(p * k + vec2(0., -u_time * 2.6)), noise(p * k + vec2(31., -u_time * 2.6))) - .5) * vec2(1.5, .7);
   u.x += u_dt * u_wind * hot;
   vec2 d = p - u_hand.xy; u = mix(u, u_hand.zw, exp(-dot(d, d) * 900.) * min(1., length(u_hand.zw) * 1.5) * .5);
   d = p - u_blast.xy; float r = length(d) + 1e-3;
   u += d / r * u_blast.z * smoothstep(u_blast.w, 0., r) * u_dt;
-  u *= exp(-u_dt * 2.1) * (1. - texture(u_solid, v).r);
+  u *= exp(-u_dt * 2.1);
   o = vec4(clamp(u, -3., 3.), 0., 1.);
 }`;
 export const DIVERGE = `${HEAD}
@@ -107,10 +113,10 @@ void main() {
   o = vec4(e * .25 * (texture(u_p, v + vec2(u_px.x, 0.)).r + texture(u_p, v - vec2(u_px.x, 0.)).r + texture(u_p, v + vec2(0., u_px.y)).r + texture(u_p, v - vec2(0., u_px.y)).r - texture(u_div, v).r));
 }`;
 export const PROJECT = `${HEAD}
-uniform sampler2D u_p, u_vel, u_solid; uniform vec2 u_px;
+uniform sampler2D u_p, u_vel; uniform vec2 u_px;
 void main() {
   vec2 g = vec2(texture(u_p, v + vec2(u_px.x, 0.)).r - texture(u_p, v - vec2(u_px.x, 0.)).r, texture(u_p, v + vec2(0., u_px.y)).r - texture(u_p, v - vec2(0., u_px.y)).r);
-  o = vec4((texture(u_vel, v).xy - .5 * g) * (1. - texture(u_solid, v).r), 0., 1.);
+  o = vec4(texture(u_vel, v).xy - .5 * g, 0., 1.);
 }`;
 
 // How much flame is on each heart: one pixel per heart, averaged over two rings around its middle.
@@ -171,42 +177,27 @@ void main() {
   vec3 c = texture(u_glow, v).rgb + texture(u_bloom, v).rgb * .045;
   o = vec4(tone(c) + (hash(gl_FragCoord.xy + fract(u_time) * 61.) - .5) / 160., 1.);
 }`;
-// The hearts have no outline: each is a cloud of light in the shape of a heart, dense in the middle and
-// thinning into the dark. Only the cursor's heart has a surface.
-export const HEART_ROOM = 2; // the quad is this much wider than the heart, to hold its glow
-export const HEART_FS = `${HEAD.replace('in vec2 v;', 'in vec2 v; in vec2 q;')}${NOISE}${TONE}
-uniform sampler2D u_shape, u_form, u_aura, u_b1, u_b2; uniform vec3 u_dye[7]; uniform int u_n; uniform float u_glyph, u_lit, u_beat, u_time, u_solid;
+// A heart is one shape in one colour. Its opacity is highest in the middle and falls smoothly to nothing.
+// Only the cursor's striped heart has a surface.
+export const HEART_ROOM = 2; // the quad is this much wider than the heart, to hold the fade
+export const HEART_FS = `${HEAD.replace('in vec2 v;', 'in vec2 v; in vec2 q;')}${TONE}
+uniform sampler2D u_shape, u_form, u_aura; uniform vec3 u_dye[7]; uniform int u_n; uniform float u_glyph, u_lit, u_beat, u_solid;
 void main() {
-  vec2 e = (q - .5) * ${HEART_ROOM.toFixed(2)} + .5, t = vec2(e.x, 1. - e.y), id = 7. * vec2(u_n) + u_dye[0].x;
-  float border = smoothstep(.5, .4, max(abs(q.x - .5), abs(q.y - .5)));
+  vec2 e = (q - .5) * ${HEART_ROOM.toFixed(2)} + .5, t = vec2(e.x, 1. - e.y);
+  vec4 s = texture(u_shape, t);
   if (u_solid > .5) {
     vec3 n = normalize(texture(u_form, t).xyz + vec3(0., 0., 1e-3));
     float f = clamp((t.y - .08) / .84, 0., 1.) * float(u_n); int i = clamp(int(f), 0, u_n - 1), j = min(i + 1, u_n - 1);
     vec3 c = mix(u_dye[i], u_dye[j], smoothstep(.55, 1., fract(f))) * 1.3 + .5 * pow(max(dot(n, normalize(vec3(-.42, .62, 1.35))), 0.), 90.);
-    float a = smoothstep(.2, .8, texture(u_shape, t).r) * step(max(abs(e.x - .5), abs(e.y - .5)), .5);
+    float a = smoothstep(.2, .8, s.r) * step(max(abs(e.x - .5), abs(e.y - .5)), .5);
     o = vec4(tone(c), 1.) * a; return;
   }
-  // The heart keeps its true shape; only the glow around it wavers.
-  vec2 w = vec2(noise(e * 2.6 + id + vec2(0., -u_time * .3)), noise(e * 3.2 + id + vec2(19., -u_time * .26))) - .5;
-  vec2 a = texture(u_aura, vec2(q.x, 1. - q.y)).rg * border;
-  vec2 far = texture(u_aura, vec2(q.x, 1. - q.y) + w * .11).rg * border;
-  float mist = fbm((e - .5) * 2.2 + w * .8 + id + vec2(0., -u_time * .17));
-  float core = a.r * a.r * (.62 + .6 * mist), halo = far.g * (.55 + .75 * mist);
-  vec3 base = u_dye[0], pale = mix(base, vec3(.6, .3, 1.), .55);
-  // Colour drifts between blue-violet and rose, so no two parts are quite the same.
-  vec3 hue = mix(vec3(.12, .03, .95), vec3(.45, .05, .8), smoothstep(.3, .7, noise(e * 1.9 + id + u_time * .07) + (e.y - .5) * .25));
-  float glow = 1. + .45 * u_beat + .55 * u_lit;
-  vec3 body = mix(mix(base, hue, .55), pale, core * core * (.3 + .45 * u_lit)) * glow * .95;
-  body += (texture(u_b1, v).rgb * .04 + texture(u_b2, v).rgb * .08) * core;
-  // The violet corona that hugs the heart, as if it were already burning.
-  float ring = smoothstep(.08, .95, texture(u_aura, (vec2(q.x, 1. - q.y) - .5) / 1.17 + .5 + w * .012).r) * border;
-  vec3 corona = tone(mix(vec3(.09, .01, .9), vec3(.3, .06, 1.1), ring) * (.7 + .5 * ring + .25 * u_beat)) * ring * (.8 + .3 * mist) * (.62 + .38 * u_lit);
-  float veil = clamp(core * .92 + halo * (.36 + .12 * u_beat), 0., 1.);
-  vec4 s = texture(u_shape, t); float ink = s.g * u_glyph, shine = s.b * u_glyph * (.4 + .35 * u_beat);
-  vec3 c = tone(body) * veil + tone(vec3(.6, .35, 1.)) * shine * .5 * (1. - ink);
-  c += corona * (1. - veil * .85);
-  float cover = max(veil * .92, ring * .85);
-  o = vec4(mix(c, vec3(1., .98, 1.), ink * .96), mix(cover, 1., ink));
+  vec3 blur = texture(u_aura, vec2(q.x, 1. - q.y)).rgb;
+  float d = dot(blur, vec3(.22, .33, .45)) * smoothstep(.5, .36, max(abs(q.x - .5), abs(q.y - .5)));
+  float a = pow(min(d / .9, 1.), 1.5);
+  vec3 c = mix(vec3(.66, .34, 1.), vec3(.93, .6, 1.), u_lit) * (1. + .13 * u_beat);
+  float ink = s.g * u_glyph;
+  o = vec4(mix(c * a, vec3(1., .985, 1.), ink), mix(a, 1., ink));
 }`;
 export const EMBER_VS = `#version 300 es
 layout(location=0) in vec4 a_p; layout(location=1) in float a_k; uniform vec2 u_res; uniform float u_dpr; out vec2 k;
@@ -218,7 +209,8 @@ void main() {
   o = vec4((mix(c, vec3(1.), .55) * smoothstep(.34, .12, d) + c * .3 * pow(max(1. - d, 0.), 2.5)) * k.x, 0.);
 }`;
 
-// The page burns away from a heart-shaped hole.
+// The scene shows only through a burning heart-shaped hole; the other page is underneath. Red, green and blue
+// are the light of the burning edge, alpha is how much of the scene remains.
 export const BURN = `${HEAD}${NOISE}
 uniform float u_t, u_time; uniform vec2 u_res, u_at; uniform float u_from, u_to;
 float d2(vec2 p) { return dot(p, p); }
@@ -233,9 +225,7 @@ void main() {
   float reach = min(14. + 90. * u_t, size * .13) * smoothstep(0., .3, u_t);
   d += (fbm(px / (40. + 60. * u_t) + vec2(0., -u_time * .9)) - .5) * reach * 1.6 + (noise(px / 11.) - .5) * 4. * smoothstep(0., .2, u_t);
   float hole = smoothstep(1., -1., d), rim = exp(-abs(d) / (3. + 7. * u_t)), haze = exp(-max(d, 0.) / (18. + 75. * u_t)), inner = exp(min(d, 0.) / (10. + 40. * u_t)) * hole;
-  float live = smoothstep(0., .14, u_t); // the heart itself darkens into the hole
-  vec3 c = vec3(.32, .08, .95) * (haze * .9 * (1. - hole) + inner * .75) + vec3(.95, .75, 1.) * rim * 1.15;
-  float char = smoothstep(reach, 0., d) * .75;
-  float a = clamp(max(hole, max(char, rim)), 0., 1.) * live;
-  o = vec4(c * live, a);
+  float live = smoothstep(0., .1, u_t);
+  vec3 c = vec3(.32, .08, .95) * (haze * .8 * (1. - hole) + inner * .5) + vec3(.95, .75, 1.) * rim * 1.1;
+  o = vec4(c * live * smoothstep(1., .9, u_t), hole * live);
 }`;

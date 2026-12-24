@@ -8,7 +8,13 @@
 html, body { height: 100%; overflow: hidden; background: var(--night); color: var(--lilac); font-family: Antique, serif; }
 body { -webkit-tap-highlight-color: transparent; }
 main { position: fixed; inset: 0; }
-body[data-view=home] #enter, body[data-view=enter] #home { display: none; }
+body[data-view=home]:not([data-moving]) #enter, body[data-view=enter]:not([data-moving]) #home { display: none; }
+/* Between pages both show, and the fire's canvas carries the one heart they share. */
+[data-moving] main { pointer-events: none; }
+[data-moving] #enter { background: none; }
+[data-moving]:has(.burning) #gate { visibility: hidden; }
+#enter .ui { transition: opacity .4s; }
+[data-moving] #enter > .ui { opacity: 0; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 :focus-visible { outline: 3px solid #ffd2a8; outline-offset: 5px; border-radius: 10px; }
 
@@ -21,11 +27,11 @@ body[data-view=home] #enter, body[data-view=enter] #home { display: none; }
 .whole { white-space: nowrap; }
 #home p { font-size: clamp(1rem, min(1.5vw, 2.6vh), 1.45rem); line-height: 1.55; color: #fff; max-width: 41em; margin-top: clamp(14px, 4vh, 44px); text-wrap: balance; }
 #gate { display: block; width: clamp(150px, 30vmin, 290px); aspect-ratio: 1; position: relative; }
-#gate::before { content: ''; position: absolute; inset: -45%; background: radial-gradient(closest-side, #a54dffb0, #7a22f04d 45%, #0000); animation: beat .83333s ease-in-out infinite; }
-#gate img { position: absolute; inset: -50%; width: 200%; max-width: none; height: 200%; transition: filter .5s; }
-#gate:hover img { filter: brightness(1.25); }
+#gate img { position: absolute; inset: -50%; width: 200%; max-width: none; height: 200%; animation: beat .83333s ease-in-out infinite; }
+#gate { transition: filter .5s; }
+#gate:hover { filter: brightness(1.12); }
 /* 72 beats per minute, as one smooth swell of light */
-@keyframes beat { 0%, 100% { opacity: .35 } 50% { opacity: 1 } }
+@keyframes beat { 0%, 100% { filter: brightness(1) } 50% { filter: brightness(1.13) } }
 
 /* Enter */
 #enter { background: var(--night); touch-action: manipulation; user-select: none; }
@@ -62,9 +68,8 @@ body[data-view=home] #enter, body[data-view=enter] #home { display: none; }
 .bands input::-webkit-color-swatch-wrapper { padding: 0; } .bands input::-webkit-color-swatch { border: 0; border-radius: 0; } .bands input::-moz-color-swatch { border: 0; border-radius: 0; }
 .bands input:focus-visible { outline-offset: -4px; }
 
-/* Transition and toast */
-#iris { position: fixed; inset: 0; width: 100%; height: 100%; display: none; z-index: 5; }
+/* Toast */
 #toast { position: fixed; z-index: 6; left: 50%; top: 22px; max-width: calc(100vw - 32px); width: max-content; padding: 13px 20px; border-radius: 14px; background: var(--lilac); color: #1d0640; font-size: 1.1rem; text-align: center; pointer-events: none; visibility: hidden; transform: translate(-50%, -160%) rotate(-4deg); transition: transform .5s cubic-bezier(.34, 1.56, .64, 1), visibility 0s .5s; }
 #toast.on { visibility: visible; transform: translate(-50%, 0); transition-delay: 0s; }
 @media (max-width: 600px) { #toast { top: 72px; } #toast:not(.on) { transform: translate(-50%, -300%) rotate(-4deg); } }
-@media (prefers-reduced-motion: reduce) { #gate::before, .nogl .heart { animation: none; } #toast, #panel { transition: none; } }
+@media (prefers-reduced-motion: reduce) { #gate img, .nogl .heart { animation: none; } #toast, #panel { transition: none; } }
