@@ -113,6 +113,20 @@ void main() {
   o = vec4((texture(u_vel, v).xy - .5 * g) * (1. - texture(u_solid, v).r), 0., 1.);
 }`;
 
+// How much flame is on each heart: one pixel per heart, averaged over two rings around its middle.
+export const PROBES = 64;
+export const PROBE = `${HEAD}
+uniform sampler2D u_heat; uniform vec4 u_spot[${PROBES}]; // centre, then ring radius, all in 0..1 screen units
+void main() {
+  vec4 s = u_spot[int(gl_FragCoord.x)]; float sum = 0.;
+  for (int i = 0; i < 16; i++) {
+    float a = float(i) * .7854 + .39, r = i < 8 ? 1. : .5;
+    vec4 h = texture(u_heat, s.xy + vec2(cos(a), sin(a)) * s.zw * r);
+    sum += min(h.x + h.y + h.z + h.w, 1.);
+  }
+  o = vec4(sum / 16.);
+}`;
+
 // Heat to light. Palettes run from the cool edge to the hot core, in linear colour.
 export const GLOW = `${HEAD}${NOISE}
 uniform sampler2D u_heat, u_vel; uniform vec3 u_one[4], u_two[4], u_vio[4]; uniform vec2 u_hand; uniform float u_aspect, u_time, u_level;
@@ -209,17 +223,17 @@ export const BURN = `${HEAD}${NOISE}
 uniform float u_t, u_time; uniform vec2 u_res, u_at; uniform float u_from, u_to;
 float d2(vec2 p) { return dot(p, p); }
 float heart(vec2 p) {
-  p.x = abs(p.x); p.y += .55;
+  p.x = abs(p.x); p.y += .637; // the origin is the heart's centre of mass, so it grows evenly around it
   if (p.y + p.x > 1.) return sqrt(d2(p - vec2(.25, .75))) - sqrt(2.) / 4.;
   return sqrt(min(d2(p - vec2(0., 1.)), d2(p - .5 * max(p.x + p.y, 0.)))) * sign(p.x - p.y);
 }
 void main() {
   vec2 px = v * u_res - u_at; float size = mix(u_from, u_to, u_t * u_t * u_t);
   float d = heart(px / size) * size;
-  float reach = min(14. + 90. * u_t, size * .13);
-  d += (fbm(px / (40. + 60. * u_t) + vec2(0., -u_time * .9)) - .5) * reach * 1.6 + (noise(px / 11.) - .5) * 4.;
+  float reach = min(14. + 90. * u_t, size * .13) * smoothstep(0., .3, u_t);
+  d += (fbm(px / (40. + 60. * u_t) + vec2(0., -u_time * .9)) - .5) * reach * 1.6 + (noise(px / 11.) - .5) * 4. * smoothstep(0., .2, u_t);
   float hole = smoothstep(1., -1., d), rim = exp(-abs(d) / (3. + 7. * u_t)), haze = exp(-max(d, 0.) / (18. + 75. * u_t)), inner = exp(min(d, 0.) / (10. + 40. * u_t)) * hole;
-  float live = smoothstep(0., .04, u_t);
+  float live = smoothstep(0., .14, u_t); // the heart itself darkens into the hole
   vec3 c = vec3(.32, .08, .95) * (haze * .9 * (1. - hole) + inner * .75) + vec3(.95, .75, 1.) * rim * 1.15;
   float char = smoothstep(reach, 0., d) * .75;
   float a = clamp(max(hole, max(char, rim)), 0., 1.) * live;

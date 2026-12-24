@@ -4,6 +4,6 @@
 - The background burns orange and violet at once, one from each half of the seven-stripe flag. Undo: give `one` and `two` the same colors in `MODES` (`src/fire.js`).
 - The page transition is a heart-shaped hole that burns open onto black, then the fire starts. Change it in `src/burn.js`.
 - The purple hearts have no outline; the cursor's heart keeps one so its stripes stay readable. Undo: `solid: 1` in `render` (`src/fire.js`).
-- Small hearts light when the cursor touches them; the big one needs a click or the fire. Undo: the `pointerenter` line in `layout` (`src/fire.js`).
+- Hearts light only after simulated flames have touched them for a moment, including the cursor's own flame on small hearts. Change it: the `h.warm` line in `update` (`src/fire.js`).
 - The home page text under the title is Homura's own. Change it in `src/page.html` and `build.mjs`.
 - Hearts glow brightly unlit and brighter still when burning. Change it: `mix(0.6, 1.7, …)` in `render` (`src/fire.js`).

@@ -20,13 +20,14 @@ export function burn(dir, box, calm) {
   }
   const w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio || 1, 1.5);
   canvas.width = w * dpr; canvas.height = h * dpr; gl.viewport(0, 0, canvas.width, canvas.height);
-  const at = [box.x + box.width / 2, h - box.y - box.height / 2], ms = 1300;
+  // Start as the page's own heart: same size, same place.
+  const from = box.width * 0.76, at = [box.x + box.width / 2, h - box.y - box.height / 2 + from * 0.087], ms = 1300;
   return new Promise((done) => {
     let t0;
     const step = (now) => {
       t0 ??= now;
       const raw = Math.min(1, (now - t0) / ms);
-      prog.set({ t: dir > 0 ? raw : 1 - raw, time: now / 1000, res: [w, h], at, from: 4, to: Math.hypot(w, h) * 2.3 });
+      prog.set({ t: dir > 0 ? raw : 1 - raw, time: now / 1000, res: [w, h], at, from, to: Math.hypot(w, h) * 2.3 });
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       if (raw < 1) requestAnimationFrame(step); else { end(); done(); }
     };

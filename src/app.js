@@ -47,7 +47,8 @@ function arm() {
   idle = setTimeout(() => {
     if (busy) return;
     const verb = matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click';
-    toast.textContent = scene?.running && scene.heartLit ? `The fire is hungry. ${verb} it.` : `The heart is waiting. ${verb} it.`;
+    toast.textContent = !scene?.running ? `The heart is waiting. ${verb} it.`
+      : scene.heartLit ? `The fire is hungry. ${verb} it.` : `The heart is still cold. ${verb} the fire.`;
     toast.classList.add('on');
   }, 15000);
 }
