@@ -1,6 +1,6 @@
 # Decisions
 
-- The fire is a real-time fluid simulation. The cel-shaded version is commit 5eccad9.
+- The fire is a real-time fluid simulation. The cel-shaded version is commit 712deaf.
 - The background burns orange and violet at once, one from each half of the seven-stripe flag. Undo: give `one` and `two` the same colors in `PALETTES` (`src/fire.js`).
 - The page transition is a heart-shaped hole that burns open onto the live fire, and closes over it as an exact mirror on the way back, ending just outside the heart; the middle heart stays on screen throughout. Change it: `pass` in `src/fire.js` and `BURN` in `src/shaders.js`.
 - Hearts light after a quarter second of contact with simulated flames or the cursor's own flame, at any frame rate. After "Let it die down" they stay out until the fire is low and they have cooled. Change it: `h.warm` and `h.resting` in `update` and `feel` (`src/fire.js`).

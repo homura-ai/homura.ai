@@ -33,3 +33,5 @@ To update, `git pull`.
 
 `/enter` should be served without a redirect, since that is its canonical address. The build has both `enter.html` and `enter/index.html`, because hosts differ in which one they use for it.
 
+
+Preview: `python3 -m http.server 4872 --bind 127.0.0.1 -d dist`
