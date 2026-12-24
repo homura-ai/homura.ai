@@ -216,8 +216,9 @@ export async function createScene({ calm }) {
       el.addEventListener('click', (e) => { if (calm.matches || !e.detail || !(h.dragged || h.used)) touch(h, e); });
       // A key held down does what a held pointer does, so it only counts as a click when it is let go without having done so.
       const isKey = (e) => e.key === 'Enter' || e.key === ' ';
-      el.addEventListener('keydown', (e) => { if (!isKey(e)) return; e.preventDefault(); if (!e.repeat) { h.used = false; h.key = e.key; takeOff(h, e.key); } });
-      el.addEventListener('keyup', (e) => { if (!isKey(e)) return; e.preventDefault(); const press = h.key === e.key && !h.used; h.key = null; letGo(e.key); if (press) touch(h, { detail: 0 }); });
+      el.addEventListener('keydown', (e) => { if (!isKey(e)) return; e.preventDefault(); if (!e.repeat) { h.used = false; h.pressed = e.key; takeOff(h, e.key); } });
+      el.addEventListener('keyup', (e) => { if (!isKey(e)) return; e.preventDefault(); const press = h.pressed === e.key && !h.used; h.pressed = null; letGo(e.key); if (press) touch(h, { detail: 0 }); });
+      el.addEventListener('blur', () => { if (h.pressed) { letGo(h.pressed); h.pressed = null; } }); // the key will be let go elsewhere
       pen.append(el); hearts.push(h); label(h);
     }
     const fresh = !old.size;
@@ -268,8 +269,9 @@ export async function createScene({ calm }) {
   // Held again while time stands still, the great heart turns it back.
   const KEPT = ['x', 'y', 'vx', 'vy', 'turn', 'turnV', 'swell', 'swellV', 'warm', 'burn', 'fuel', 'fade', 'tapped', 'resting', 'airX', 'airY'], SPARK = ['x', 'y', 'vx', 'vy', 'age', 'dur', 'size', 'seed', 'kind'];
   const table = (list, keys) => { const out = new Float32Array(list.length * keys.length); list.forEach((x, i) => keys.forEach((k, j) => (out[i * keys.length + j] = x[k]))); return out; };
+  const shares = (list, keys) => { const t = table(list, keys); for (let i = 0; i < t.length; i += keys.length) { t[i] /= W; t[i + 1] /= H; } return t; }; // x and y come first in both
   const copy = (list) => list.map((x) => ({ ...x }));
-  const moment = () => ({ world: [level, levelV, goal, target, asked, mood, scroll, tear, wind, windV, hole.x, hole.y, hole.k, hole.now], W, H, hearts: table(kin, KEPT), lit: kin.map((h) => h.lit), embers: table(embers, SPARK), rises: copy(rises), blasts: copy(blasts), wells: copy(wells.filter((w) => !w.chase)), blast: Object.assign([...blast], { power: blast.power, at: blast.at }) });
+  const moment = () => ({ world: [level, levelV, goal, target, asked, mood, scroll, tear, wind, windV, hole.x / W, hole.y / H, hole.k, hole.now], hearts: shares(kin, KEPT), lit: kin.map((h) => h.lit), embers: shares(embers, SPARK), rises: copy(rises), blasts: copy(blasts), wells: copy(wells.filter((w) => !w.chase)), blast: Object.assign([...blast], { power: blast.power, at: blast.at }) });
   function rewind(real) {
     if (!frozen.back && !frozen.flow) return;
     if (past.start > time) { frozen.back = false; frozen.flow = 0; return; }
@@ -277,7 +279,7 @@ export async function createScene({ calm }) {
     frozen.flow = clamp(frozen.flow + (frozen.back ? real : -real) / 0.5); if (!frozen.flow) return;
     if (begin) {
       // Hearts moved by hand meanwhile glide back to where they were, and what was set going meanwhile never happens.
-      const [a] = past.at(time); kin.forEach((h, i) => { h.pushes = []; h.offX = h.x - (a.hearts[i * n] / a.W) * W; h.offY = h.y - (a.hearts[i * n + 1] / a.H) * H; });
+      const [a] = past.at(time); kin.forEach((h, i) => { h.pushes = []; h.offX = h.x - a.hearts[i * n] * W; h.offY = h.y - a.hearts[i * n + 1] * H; });
       gl.bindVertexArray(flat); gl.disable(gl.BLEND); run(P.blend, T.back, { a: T.heat[0], b: T.heat[0], k: 0 }); frozen.fresh = 0; frozen.speed = 1.4;
       learn('back');
     }
@@ -287,16 +289,16 @@ export async function createScene({ calm }) {
     const [a, b, k, apart] = past.at(time);
     [level, levelV, goal, target, asked, mood, scroll, tear, wind, windV, hole.x, hole.y, hole.k, hole.now] = a.world.map((x, i) => mix(x, b.world[i], k));
     ({ rises, blasts, wells, blast } = { rises: copy(a.rises), blasts: copy(a.blasts), wells: copy(a.wells), blast: Object.assign([...a.blast], { power: a.blast.power, at: a.blast.at }) });
-    // Recorded in a window of another size, places are stretched to this one.
-    const sx = W / a.W, sy = H / a.H; hole.x *= sx; hole.y *= sy; wells = wells.map((w) => (w.to.el ? { ...w, to: kin[w.to.key] } : w));
+    // Places are recorded as shares of the window, which may have another size by now.
+    hole.x *= W; hole.y *= H; wells = wells.map((w) => (w.to.el ? { ...w, to: kin[w.to.key] } : w));
     kin.forEach((h, i) => {
       if (h.main) return;
       KEPT.forEach((key, j) => { const x = a.hearts[i * n + j]; let y = b.hearts[i * n + j]; if (key === 'turn') y -= TAU * Math.round((y - x) / TAU); h[key] = mix(x, y, k); });
-      h.offX *= fade; h.offY *= fade; h.x = h.x * sx + h.offX; h.y = h.y * sy + h.offY; h.lost += Math.min(by, 1.4 * real);
+      h.offX *= fade; h.offY *= fade; h.x = h.x * W + h.offX; h.y = h.y * H + h.offY; h.lost += Math.min(by, 1.4 * real);
       if (h.lit !== a.lit[i]) { h.lit = a.lit[i]; label(h); }
     });
     embers = Array.from({ length: apart > 0.5 ? 0 : a.embers.length / SPARK.length }, (_, i) => Object.fromEntries(SPARK.map((key, j) => [key, a.embers[i * SPARK.length + j]])));
-    for (const p of embers) { p.x *= sx; p.y *= sy; }
+    for (const p of embers) { p.x *= W; p.y *= H; }
     feel.stale = true; // what the GPU was asked before this moment no longer holds
     past.show(time, T, T.back, step(frozen.fresh), W / H);
   }
@@ -509,6 +511,7 @@ export async function createScene({ calm }) {
       });
       return;
     }
+    if (frozen.flow) return; // no use asking about a moment that is already passing
     feel.asked = hearts.slice(0, S.PROBES); feel.when = time; feel.stale = false;
     feel.asked.forEach((h, i) => spots.set([(h.x + h.ox) / W, 1 - (h.y + h.oy + (h.main ? h.size * 0.22 : 0)) / H, (h.size * 0.6) / W, (h.size * 0.6) / H], i * 4));
     gl.bindVertexArray(flat); gl.disable(gl.BLEND);
