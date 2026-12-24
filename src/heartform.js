@@ -40,7 +40,7 @@ export function heartTextures(gl) {
   // The heart as light: its shape under one Gaussian blur.
   const A = 256, k = A / 108 / HEART_ROOM, solid = paint(A, (g) => { g.setTransform(k, 0, 0, k, A / 2, A / 2); g.translate(-50, -50); g.fill(new Path2D(HEART)); });
   const glow = new Float32Array(A * A * 4).fill(1);
-  blur(solid, A, (0.07 * A) / HEART_ROOM).forEach((x, i) => (glow[i * 4] = x));
+  blur(solid, A, (0.035 * A) / HEART_ROOM).forEach((x, i) => (glow[i * 4] = x));
   // Distance to the outline over a square three hearts wide, blurred so its corners become curves.
   const D = 192, path = document.createElementNS('http://www.w3.org/2000/svg', 'path'); path.setAttribute('d', HEART);
   const far = path.getTotalLength(), line = Array.from({ length: 400 }, (_, i) => { const p = path.getPointAtLength((i / 400) * far); return [(p.x - 50) / 108, (p.y - 50) / 108]; });

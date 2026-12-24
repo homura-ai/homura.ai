@@ -244,7 +244,7 @@ void main() {
   vec4 s = texture(u_shape, t);
   // One Gaussian blur of the heart's shape, times a gentle Gaussian around its middle: a single even slope.
   vec2 mid = e - vec2(.5);
-  float a = .95 * soft(u_aura, vec2(q.x, 1. - q.y)) * exp(-1.3 * dot(mid, mid)); // .95 is the opacity at the middle
+  float a = soft(u_aura, vec2(q.x, 1. - q.y)) * exp(-.5 * dot(mid, mid)); // solid at the middle
   a *= 1. + (hash(gl_FragCoord.xy) - .5) * .012; // hides the 256 steps of the screen's own brightness
   if (u_solid > .5) {
     vec3 dye = mix(flag(u_dye, u_n, t.y), flag(u_next, u_m, t.y), u_turned);
@@ -252,8 +252,8 @@ void main() {
   }
   // Hearts wear their own fire's colours: a calm one at rest, a brighter one when lit.
   vec3 c = mix(u_rest, pow(u_vio[2], vec3(1. / 2.2)), u_lit); c = min(c * (1. + .13 * u_beat), 1.);
-  // A lit heart deepens in the middle, so the flame burning through it stands out.
-  c = mix(c, pow(u_vio[1], vec3(1. / 2.2)) * .86, a * a * .8 * u_lit);
+  // A lit heart is a little deeper in the middle, so the glyph stands out, but always brighter than one at rest.
+  c = mix(c, pow(u_vio[1], vec3(1. / 2.2)), a * a * .22 * u_lit);
 
   // The glyph is the same light, only paler: soft-edged like the heart, and melting into it as it thins outwards.
   float ink = s.g;
