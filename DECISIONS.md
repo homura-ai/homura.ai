@@ -10,9 +10,9 @@
 - Hearts are solid in the middle and fade outwards through ever larger hearts. Change it: `FADE` and the power beside it in `src/heartform.js`, then rerun `tools/bake-heart.mjs`.
 - Fire colors blend gradually by default; the picker's "Gradual colors" switch turns stripes back on, in the fire, the swatches and the cursor heart. Change the default: `gradual` in `look` (`src/fire.js`).
 - Text is sharp with a violet glow (`--halo` in `src/style.css`). Gradients and the transition's timing follow curves that are smooth in all derivatives (`smooth` in `build.mjs`, `glide` in `src/fire.js`).
-- Fonts: Homura Chancery for all text, Yuji Boku for 炎. Homura Chancery is Black Chancery (Doug Miles and Earl Allen, public domain) with the lowercase and digits lowered to stand on the capitals' line; `tools/font/lower.py` makes it. It has one weight.
+- Fonts: Homura Chancery for all text. Homura Chancery is Black Chancery (Doug Miles and Earl Allen, public domain) with the lowercase and digits lowered to stand on the capitals' line; `tools/font/lower.py` makes it. It has one weight.
 - Fades and motion follow curves that are continuous in every derivative; CSS draws them as about 40 short straight steps. Exceptions: stripe mode, letter shapes, and the fluid simulation's own forces.
-- The 炎 fades from its middle more steeply than the heart, to 50% at the stroke tips. Its size and position are in `glyph` (`src/heartform.js`). Change the fade: `melt` in `HEART_FS` (`src/shaders.js`), then rerun `tools/bake-heart.mjs`.
+- The 炎 is Homura's own drawing in ten facets, in white (`SIGN` in `src/heart.mjs`; size and place in `src/heartform.js`). It fades outwards to half strength at its tips: `melt` in `HEART_FS` (`src/shaders.js`). Rerun `tools/bake-heart.mjs` after a change.
 - The hearts are light, not objects: fire passes straight through them and shows faintly behind them (`clear` in `render`). They take their color from the Hearts palette, paler at rest than when lit, on both pages. A lit heart burns across its whole width, with no edge and nothing holding the flames in (`P.emit` in `simulate`).
 - Hearts are placed, turned and scaled around their centre of mass, which is (50, 50) in `src/heart.mjs`. They drift back without swinging past the middle, but turn freely: a gentle touch barely tilts them, and a fast flick along the edge spins them right round. Change both in `settle` and `brush` (`src/motion.js`).
 - The burning cursor is on both pages, for a mouse only; a finger touches hearts and fire without becoming a flame. On the home page the canvas draws nothing else and sleeps when the cursor is away (`rest` in `src/fire.js`). A browser that draws the page too slowly there, such as one without GPU drawing, gets the normal cursor back (`weak`), with one more try later.
@@ -21,3 +21,7 @@
 - On short screens the home page scrolls and the heart shrinks a little.
 - After 15 seconds without a click the page hints at what to click; until a heart has made a full turn, a second hint about spinning takes turns with it. Change them: `hints` in `src/app.js`.
 - The ring between the pages turns with the heart (`turn` in `BURN`).
+- Clicking any heart draws the others towards it, and the clicked one dips inwards: `touch` in `src/fire.js` and `draw` in `src/motion.js`.
+- Clicking the fire or any heart sets off the same burst, in that flame's color (`erupt` in `src/fire.js`). Only clicking the fire raises it (`stoke`). A cold heart can catch from its own burst.
+- Only the middle heart is tied. The others float free and push each other apart, which spreads them into a triangular tiling (`repel` in `src/motion.js`); `layout` in `src/fire.js` decides how many there are.
+- The guide lists everything there is to do (`src/guide.js`).

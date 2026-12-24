@@ -1,5 +1,4 @@
 @font-face { font-family: Chancery; src: url(/fonts/chancery.woff2) format('woff2'); font-display: block; ascent-override: 80%; descent-override: 34%; line-gap-override: 0%; }
-@font-face { font-family: Boku; src: url(/fonts/boku.woff2) format('woff2'); font-display: block; }
 :root {
   --night: #000; --lilac: #ecdcff;
   /* Surfaces fade from their middle to nothing. */
@@ -60,13 +59,20 @@ body[data-view=home]:not([data-moving]) #enter, body[data-view=enter]:not([data-
 .heart { transform: translate(-50%, -50%); }
 .flame, .flame #gate, .flame #feed, .flame .heart { cursor: none; }
 .ui { font: inherit; }
-#back, #dye { position: absolute; top: max(14px, env(safe-area-inset-top)); padding: 10px 14px; color: #fff; background: none; border: 0; border-radius: 12px; text-decoration: none; cursor: pointer; font-size: 1.45rem; line-height: 1.2;  }
-#back { left: 14px; font-family: Chancery, serif; }
-#dye { right: 14px; }
-#panel { position: absolute; top: 56px; right: 6px; width: min(356px, calc(100vw - 12px)); max-height: calc(100dvh - 76px); overflow: auto; padding: 34px 30px; background: #160720fa; mask: linear-gradient(smooth-edges(38px)), linear-gradient(90deg, smooth-edges(32px)); mask-composite: intersect; display: grid; gap: 18px; cursor: default; transform-origin: 90% 0; text-shadow: var(--halo); opacity: 0; transform: scale(.9); transition: transform .4s smooth-ease, opacity .4s smooth-ease; will-change: opacity, transform; }
-#panel.open { opacity: 1; transform: none; }
-#panel.warm { opacity: .004; transform: none; }
-#panel.warm, #panel.warm * { transition: none; }
+#enter nav, #back { position: absolute; top: max(14px, env(safe-area-inset-top)); }
+#enter nav { right: 14px; display: flex; }
+#back { left: 14px; }
+#back, #ask, #dye { font: inherit; padding: 10px 14px; color: #fff; background: none; border: 0; border-radius: 12px; text-decoration: none; cursor: pointer; font-size: 1.45rem; line-height: 1.2;  }
+.sheet { position: absolute; top: 56px; width: min(356px, calc(100vw - 12px)); max-height: calc(100dvh - 76px); overflow: auto; padding: 34px 30px; background: #160720fa; mask: linear-gradient(smooth-edges(38px)), linear-gradient(90deg, smooth-edges(32px)); mask-composite: intersect; display: grid; gap: 18px; cursor: default; text-shadow: var(--halo); opacity: 0; transform: scale(.9); transition: transform .4s smooth-ease, opacity .4s smooth-ease; will-change: opacity, transform; }
+.sheet { right: 6px; transform-origin: 90% 0; }
+#guide { display: block; outline: none; }
+#guide h2 { font: inherit; font-size: 1.45rem; color: #fff; }
+#guide h2 ~ h2 { margin-top: 16px; }
+#guide dt { margin-top: 8px; font-size: 1.2rem; color: #fff; }
+#guide dd { margin: 0; font-size: 1.1rem; line-height: 1.25; color: #cdb4ee; }
+.sheet.open { opacity: 1; transform: none; }
+.sheet.warm { opacity: .004; transform: none; }
+.sheet.warm, .sheet.warm * { transition: none; }
 #panel fieldset { border: 0; padding: 0; min-width: 0; }
 #panel legend { padding: 0; margin-bottom: 8px; font-size: 1.45rem; color: #fff; }
 .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
@@ -101,9 +107,9 @@ body[data-view=home]:not([data-moving]) #enter, body[data-view=enter]:not([data-
 .see input:checked { box-shadow: 0 0 12px #a45cff; }
 
 /* Highlights are a stronger glow from the letters and swatches themselves. */
-.modes span, .tabs span, #panel button, #back, #dye { transition: opacity .5s smooth-ease, text-shadow .3s smooth-ease, color .3s smooth-ease, filter .3s smooth-ease; }
-#back, #dye, .modes span, .tabs span, #panel button { text-shadow: var(--halo); }
-.modes label:hover span, .tabs label:hover span, #panel button:hover, #back:hover, #dye:hover { color: #fff; text-shadow: var(--lit); }
+.modes span, .tabs span, #panel button, #back, #ask, #dye { transition: opacity .5s smooth-ease, text-shadow .3s smooth-ease, color .3s smooth-ease, filter .3s smooth-ease; }
+#back, #ask, #dye, .modes span, .tabs span, #panel button { text-shadow: var(--halo); }
+.modes label:hover span, .tabs label:hover span, #panel button:hover, #back:hover, #ask:hover, #dye:hover { color: #fff; text-shadow: var(--lit); }
 .modes input:checked + span, .tabs input:checked + span { color: #fff; text-shadow: var(--lit); }
 .modes span { filter: drop-shadow(0 0 0 #c79bff00); }
 .modes input:checked + span { filter: drop-shadow(0 0 9px #c79bff); }
@@ -112,4 +118,4 @@ body[data-view=home]:not([data-moving]) #enter, body[data-view=enter]:not([data-
 #toast { position: fixed; z-index: 6; left: 50%; top: 18px; max-width: 100vw; width: max-content; padding: 14px 20px; color: #fff; font-size: 1.6rem; text-align: center; pointer-events: none; opacity: 0; visibility: hidden; transform: translate(-50%, -30px); transition: transform .8s smooth-ease, opacity .8s smooth-ease, visibility 0s .8s; text-shadow: 0 0 7px #e3c4ff, 0 0 18px #b56bff, 0 0 36px #8b2bff, 0 0 60px #6a12e0; }
 #toast.on { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition-delay: 0s; }
 @media (max-width: 600px) { #toast { top: 72px; } }
-@media (prefers-reduced-motion: reduce) { #gate i, .nogl .heart::before { animation: none; } #toast, #panel { transform: none; } #toast, #toast.on { transform: translate(-50%, 0); } }
+@media (prefers-reduced-motion: reduce) { #gate i, .nogl .heart::before { animation: none; } #toast, .sheet { transform: none; } #toast, #toast.on { transform: translate(-50%, 0); } }

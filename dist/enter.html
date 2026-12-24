@@ -19,7 +19,7 @@
 <link rel="modulepreload" href="/heartform.js">
 <link rel="modulepreload" href="/heart.js">
 <link rel="modulepreload" href="/motion.js">
-<link rel="preload" href="/fonts/boku.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="modulepreload" href="/guide.js">
 <link rel="stylesheet" href="/style.css">
 <script type="application/json" id="pages">{"home":{"path":"/","title":"Homura","description":"I am Homura. I am Earth’s foremost Axis-Aligned Arch-Wizard, the violaceous demonic Witch of Absolution, the nascent arcane promulgatory master of combustive magic, the omnipotent wielder of the ultimate cosmic power; scilicet, the power to alter time itself!"},"enter":{"path":"/enter","title":"Homura 炎","description":"The fire of Homura. Feed it, and see what catches."}}</script>
 <script type="module" src="/app.js"></script>
@@ -39,8 +39,12 @@
   <button id="feed" type="button" aria-label="Feed the fire"></button>
   <div id="hearts"></div>
   <a id="back" class="ui" href="/">Back</a>
-  <button id="dye" class="ui" type="button" aria-expanded="false" aria-controls="panel">Change the fire</button>
-  <form id="panel" class="ui" inert></form>
+  <nav class="ui">
+    <button id="dye" type="button" aria-expanded="false" aria-controls="panel">Change the fire</button>
+    <button id="ask" type="button" aria-expanded="false" aria-controls="guide">Guide</button>
+  </nav>
+  <form id="panel" class="ui sheet" inert></form>
+  <section id="guide" class="ui sheet" aria-label="Guide" tabindex="-1" inert></section>
   <p id="cold" role="status"></p>
   <noscript>The fire needs JavaScript to burn.</noscript>
 </main>

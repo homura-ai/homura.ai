@@ -1,5 +1,5 @@
 // Builds the heart's textures: its outline and glyph, and its soft glow.
-import { HEART } from './heart.js';
+import { HEART, SIGN, SIGN_BOX } from './heart.js';
 import { HEART_ROOM } from './shaders.js';
 
 function paint(size, draw) {
@@ -8,11 +8,14 @@ function paint(size, draw) {
   g.scale(size / 108, size / 108); g.translate(4, 4); draw(g, size);
   return g.getImageData(0, 0, size, size).data;
 }
-// Centred on its ink, a little below the heart's centre of mass, where it looks centred under the notch.
+// The sign, centred a little below the heart's centre of mass, where it looks centred under the notch. The thin line
+// round each facet closes the seams between them.
+const TALL = 35, [LEFT, TOP, RIGHT, BOTTOM] = SIGN_BOX;
 const glyph = (g) => {
-  g.fillStyle = '#fff'; g.font = '33px Boku, serif'; g.textAlign = 'left';
-  const m = g.measureText('炎');
-  g.fillText('炎', 50 + (m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 2, 53.5 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
+  const k = TALL / (BOTTOM - TOP);
+  g.translate(50, 53); g.scale(k, k); g.translate(-(LEFT + RIGHT) / 2, -(TOP + BOTTOM) / 2);
+  g.fillStyle = g.strokeStyle = '#fff'; g.lineWidth = 0.5;
+  for (const facet of SIGN) { const p = new Path2D(facet); g.fill(p); g.stroke(p); }
 };
 
 // A true Gaussian blur of an image's alpha, as values from 0 to 1.
@@ -29,7 +32,7 @@ export function heartTextures(gl) {
   gl.getExtension('EXT_color_buffer_float'); // needed to build mipmaps of the surface
   const S = 512, out = new Uint8Array(S * S * 4);
   // The glyph, softened once (green) and as a wide glow (blue).
-  const a = paint(S, (g) => g.fill(new Path2D(HEART))), sign = paint(S, glyph), b = blur(sign, S, 1.6), c = blur(sign, S, 8);
+  const a = paint(S, (g) => g.fill(new Path2D(HEART))), sign = paint(S, glyph), b = blur(sign, S, 1), c = blur(sign, S, 8);
   for (let i = 0; i < S * S; i++) out.set([a[i * 4 + 3], b[i] * 255, c[i] * 255, 255], i * 4);
 
   const make = (fill) => {
