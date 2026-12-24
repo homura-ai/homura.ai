@@ -1,15 +1,27 @@
 const HEAD = `#version 300 es
 precision highp float; precision highp sampler2D;
 in vec2 v; out vec4 o;`;
+// ease() is like smoothstep(0, 1, x), and sm() like smoothstep, but continuous in every derivative.
 const NOISE = `
+float ease(float x) { x = clamp(x, 1e-3, .999); return 1. / (1. + exp(clamp(1. / x - 1. / (1. - x), -40., 40.))); }
+float sm(float a, float b, float x) { return ease((x - a) / (b - a)); }
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float noise(vec2 p) {
-  vec2 i = floor(p), f = fract(p); f = f * f * f * (f * (f * 6. - 15.) + 10.);
+  vec2 i = floor(p), f = fract(p); f = vec2(ease(f.x), ease(f.y));
   return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
 }
 float fbm(vec2 p) { return noise(p) * .55 + noise(p * 2.03 + 17.) * .3 + noise(p * 4.1 + 41.) * .15; }`;
 const TONE = `
 vec3 tone(vec3 c) { c = 1. - exp(-c * 1.25); return pow(c, vec3(1. / 2.2)); }`;
+
+// Cubic B-spline sampling. Plain texture filtering joins straight segments; this has a continuous second derivative.
+const SOFT = `
+float soft(sampler2D t, vec2 uv) {
+  vec2 n = vec2(textureSize(t, 0)), p = uv * n - .5, f = fract(p); p -= f;
+  vec2 w0 = (1. - f) * (1. - f) * (1. - f) / 6., w1 = (4. - 6. * f * f + 3. * f * f * f) / 6., w3 = f * f * f / 6., w2 = 1. - w0 - w1 - w3;
+  vec2 g0 = w0 + w1, g1 = w2 + w3, a = (p - .5 + w1 / g0) / n, b = (p + 1.5 + w3 / g1) / n;
+  return g0.y * (g0.x * textureLod(t, a, 0.).r + g1.x * textureLod(t, vec2(b.x, a.y), 0.).r) + g1.y * (g0.x * textureLod(t, vec2(a.x, b.y), 0.).r + g1.x * textureLod(t, b, 0.).r);
+}`;
 
 export const SCREEN_VS = `#version 300 es
 out vec2 v; void main() { v = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.; gl_Position = vec4(v * 2. - 1., 0., 1.); }`;
@@ -31,13 +43,13 @@ void main() {
   vec2 p = vec2(v.x * u_aspect, v.y);
   float wide = mix(11., 5., clamp(u_level * 1.3, 0., 1.));
   float n = fbm(vec2(p.x * wide, u_time * 1.15)), m = noise(vec2(p.x * wide * 3.1 + 9., u_time * 2.6));
-  float tongue = smoothstep(mix(.24, .38, u_level), .7, n * .75 + m * .32);
-  float bed = smoothstep(.018 + .05 * u_level, 0., v.y);
+  float tongue = sm(mix(.24, .38, u_level), .7, n * .75 + m * .32);
+  float bed = sm(.018 + .05 * u_level, 0., v.y);
   // Fine flicker at the base stretches into filaments as it rises.
   float fine = noise(vec2(p.x * 34., u_time * 7.)) * .6 + noise(vec2(p.x * 80. + 5., u_time * 12.)) * .4;
   float mixed = .5 + .5 * sin(p.x * 27. + 1.3 * sin(p.x * 5.3 - u_time * .23) + u_time * .3) + .3 * (noise(vec2(p.x * 18., u_time * .6)) - .5);
-  float side = mix(smoothstep(.4, .6, mixed), clamp(mixed, 0., 1.), u_gradual);
-  float heat = bed * (.25 + tongue * mix(1.2, .95, u_level)) * smoothstep(.05, .7, fine + tongue * .12) * u_power;
+  float side = mix(sm(.4, .6, mixed), clamp(mixed, 0., 1.), u_gradual);
+  float heat = bed * (.25 + tongue * mix(1.2, .95, u_level)) * sm(.05, .7, fine + tongue * .12) * u_power;
   o = vec4(heat * (1. - side), heat * side, 0., 0.);
 }`;
 export const EMIT = `${HEAD.replace('in vec2 v;', 'in vec2 v; in vec2 q;')}${NOISE}
@@ -45,7 +57,7 @@ uniform vec4 u_heat; uniform float u_time, u_seed;
 void main() {
   // A soft, uneven ember bed: no outline, so nothing gets printed into the smoke above it.
   float r = length(q - .5) * 2., n = fbm(q * 3.1 + vec2(u_seed * 37., u_seed * 11. - u_time * 1.7));
-  o = u_heat * exp(-r * r * 3.2) * smoothstep(1., .7, r) * (.35 + 1.3 * n);
+  o = u_heat * exp(-r * r * 3.2) * sm(1., .7, r) * (.35 + 1.3 * n);
 }`;
 export const ADVECT = `${HEAD}
 uniform sampler2D u_vel, u_src; uniform float u_dt, u_aspect;
@@ -64,13 +76,13 @@ void main() {
   vec4 a = texture(u_src, g), b = texture(u_src, g + vec2(u_px.x, 0.)), d = texture(u_src, g + vec2(0., u_px.y)), e = texture(u_src, g + u_px);
   c = clamp(c, min(min(a, b), min(d, e)), max(max(a, b), max(d, e)));
   vec4 cool = u_cool;
-  cool.xy *= 1. + 5. * smoothstep(u_level * .95, u_level * 1.7 + .05, v.y);
+  cool.xy *= 1. + 5. * sm(u_level * .95, u_level * 1.7 + .05, v.y);
   // Uneven cooling eats holes into the flames, so they lick and tear.
   vec2 p = vec2(v.x * u_aspect, v.y - u_time * mix(.35, .8, u_level)) * mix(15., 6.5, u_level);
   float gap = noise(p) * .6 + noise(p * 2.7 + 7.) * .4;
   cool *= .3 + 3.2 * gap * gap;
   float dx = (v.x - .5) * u_aspect / u_main;
-  cool.z = mix(cool.z, cool.z * .42, exp(-dx * dx * 2.5) * smoothstep(.5 - u_main * .5, .5, v.y));
+  cool.z = mix(cool.z, cool.z * .42, exp(-dx * dx * 2.5) * sm(.5 - u_main * .5, .5, v.y));
   c = max(c - u_dt * (cool * (.55 + .45 * c) + 4. * max(c - .95, 0.)), 0.);
   vec4 fresh = texture(u_emit, v); o = max(c, fresh);
   // Small flames take up heat gradually; adding it in one step would stamp a copy of the source every frame.
@@ -99,7 +111,7 @@ void main() {
   u.x += u_dt * u_wind * hot;
   vec2 d = p - u_hand.xy; u = mix(u, u_hand.zw, exp(-dot(d, d) * 900.) * min(1., length(u_hand.zw) * 1.5) * .5);
   d = p - u_blast.xy; float r = length(d) + 1e-3;
-  u += d / r * u_blast.z * smoothstep(u_blast.w, 0., r) * u_dt;
+  u += d / r * u_blast.z * sm(u_blast.w, 0., r) * u_dt;
   u *= exp(-u_dt * 2.1);
   o = vec4(clamp(u, -3., 3.), 0., 1.);
 }`;
@@ -138,25 +150,25 @@ void main() {
 export const GLOW = `${HEAD}${NOISE}
 uniform sampler2D u_heat, u_vel; uniform vec3 u_one[4], u_two[4], u_vio[4], u_vio2[4]; uniform vec2 u_hand; uniform float u_aspect, u_time, u_level, u_gradual;
 vec3 ramp(vec3 c[4], float h) {
-  vec3 k = mix(c[0], c[1], smoothstep(.2, .62, h));
-  k = mix(k, c[2], smoothstep(.62, 1., h)); k = mix(k, c[3], smoothstep(.98, 1.4, h));
-  float a = smoothstep(.0, .5, h);
+  vec3 k = mix(c[0], c[1], sm(.2, .62, h));
+  k = mix(k, c[2], sm(.62, 1., h)); k = mix(k, c[3], sm(.98, 1.4, h));
+  float a = sm(.0, .5, h);
   return k * (a * a * (.55 + .95 * h));
 }
 void main() {
   vec4 h = texture(u_heat, v); vec2 u = texture(u_vel, v).xy;
   // Thin bright sheets inside the flames, leaning with the flow and rising with it.
-  vec2 p = vec2(v.x * u_aspect, v.y); p.x -= clamp(u.x / (abs(u.y) + .35), -1.5, 1.5) * .05;
+  vec2 p = vec2(v.x * u_aspect, v.y); p.x -= tanh(u.x / (sqrt(u.y * u.y + .02) + .3) / 1.5) * .075;
   float k = mix(1.7, 1., u_level), flow = u_time * mix(.55, .95, u_level);
   vec2 a = vec2(p.x * 9., (p.y - flow) * 2.6) * k; a.x += 1.5 * (noise(vec2(p.x * 5., (p.y - flow * .8) * 4.) * k) - .5) + 1.2 * h.x;
-  float sheet = 1. - abs(2. * noise(a) - 1.), fine = 1. - abs(2. * noise(a * vec2(2.7, 1.9) + 13.) - 1.);
+  float n1 = 2. * noise(a) - 1., n2 = 2. * noise(a * vec2(2.7, 1.9) + 13.) - 1., sheet = exp(-1.7 * n1 * n1), fine = exp(-1.7 * n2 * n2);
   h.xy *= .36 + .48 * sheet * sheet + .26 * fine * fine * (.4 + sheet);
   h.xy *= mix(1., .86, u_level); h.zw *= .8;
   float fire = h.x + h.y, s = fire > 1e-4 ? h.y / fire : 0.;
-  s = mix(smoothstep(.4, .6, s), s, u_gradual); // stripes, or one fire shading into the other
+  s = mix(sm(.4, .6, s), s, u_gradual); // stripes, or one fire shading into the other
   vec3 c = mix(ramp(u_one, fire), ramp(u_two, fire), s) 
-    + mix(ramp(u_vio, h.z), ramp(u_vio2, h.z), smoothstep(.4, .6, noise(vec2(v.x * u_aspect * 13., (v.y - u_time * .16) * 5.))));
-  float t = smoothstep(.35, .65, .5 + (v.x - u_hand.x) * u_aspect * 9. + .9 * (noise(vec2(v.x * u_aspect, v.y - u_time * .3) * 14.) - .5));
+    + mix(ramp(u_vio, h.z), ramp(u_vio2, h.z), sm(.4, .6, noise(vec2(v.x * u_aspect * 13., (v.y - u_time * .16) * 5.))));
+  float t = sm(.35, .65, .5 + (v.x - u_hand.x) * u_aspect * 9. + .9 * (noise(vec2(v.x * u_aspect, v.y - u_time * .3) * 14.) - .5));
   c += mix(ramp(u_one, h.w), ramp(u_two, h.w), t);
   o = vec4(c, 1.);
 }`;
@@ -182,15 +194,8 @@ void main() {
 // A heart is one shape. Its opacity is highest in the middle and falls smoothly to nothing. The cursor's heart is
 // the same shape and fade, wearing the fire's colours.
 export const HEART_ROOM = 2; // the quad is this much wider than the heart, to hold the fade
-export const HEART_FS = `${HEAD.replace('in vec2 v;', 'in vec2 v; in vec2 q;')}${NOISE}${TONE}
+export const HEART_FS = `${HEAD.replace('in vec2 v;', 'in vec2 v; in vec2 q;')}${NOISE}${TONE}${SOFT}
 uniform sampler2D u_shape, u_aura; uniform vec3 u_dye[7]; uniform int u_n; uniform float u_glyph, u_lit, u_beat, u_solid, u_gradual;
-// Cubic B-spline sampling. Plain texture filtering joins straight segments; this has a continuous second derivative.
-float soft(sampler2D t, vec2 uv) {
-  vec2 n = vec2(textureSize(t, 0)), p = uv * n - .5, f = fract(p); p -= f;
-  vec2 w0 = (1. - f) * (1. - f) * (1. - f) / 6., w1 = (4. - 6. * f * f + 3. * f * f * f) / 6., w3 = f * f * f / 6., w2 = 1. - w0 - w1 - w3;
-  vec2 g0 = w0 + w1, g1 = w2 + w3, a = (p - .5 + w1 / g0) / n, b = (p + 1.5 + w3 / g1) / n;
-  return g0.y * (g0.x * textureLod(t, a, 0.).r + g1.x * textureLod(t, vec2(b.x, a.y), 0.).r) + g1.y * (g0.x * textureLod(t, vec2(a.x, b.y), 0.).r + g1.x * textureLod(t, b, 0.).r);
-}
 void main() {
   vec2 e = (q - .5) * ${HEART_ROOM.toFixed(2)} + .5, t = vec2(e.x, 1. - e.y);
   vec4 s = texture(u_shape, t);
@@ -199,7 +204,7 @@ void main() {
   float a = .95 * soft(u_aura, vec2(q.x, 1. - q.y)) * exp(-1.3 * dot(mid, mid)); // .95 is the opacity at the middle
   a *= 1. + (hash(gl_FragCoord.xy) - .5) * .012; // hides the 256 steps of the screen's own brightness
   if (u_solid > .5) {
-    float f = clamp((t.y - .16) / mix(.6, .66, u_gradual), 0., 1.); // every stripe lands where the heart is solid enough to show it
+    float f = (t.y - .16) / mix(.6, .66, u_gradual); f = mix(clamp(f, 0., 1.), f, u_gradual); // every stripe lands where the heart is solid enough to show it
     // Gradual: every colour spreads softly over its neighbours. Striped: each keeps to its own band.
     float spread = mix(.08, .62, u_gradual), g = mix(floor(f * float(u_n) * .999), f * float(u_n - 1), u_gradual), sum = 0.;
     vec3 dye = vec3(0.);
@@ -207,44 +212,38 @@ void main() {
     dye /= sum;
     o = vec4(pow(dye, vec3(1. / 2.2)), 1.) * a; return;
   }
-  vec3 c = mix(vec3(.76, .43, 1.), vec3(1., .54, 1.), u_lit) * (1. + .13 * u_beat);
+  vec3 c = mix(vec3(.76, .43, 1.), vec3(1., .54, 1.), u_lit); c = min(c * (1. + .13 * u_beat), 1.);
   // The glyph is the same light, only paler: soft-edged like the heart, and melting into it as it thins outwards.
   float ink = s.g;
   float fade = exp(-dot(mid, mid) * 9.);
-  vec3 pale = mix(c, vec3(1.12, 1.04, 1.15), .9 * fade + .05);
+  vec3 pale = mix(c, vec3(1., .985, 1.), .9 * fade + .05);
   c = mix(c, pale, (1. - (1. - ink) * exp(-s.b * 2.2)) * u_glyph);
-  o = vec4(min(c, 1.) * a, a);
+  o = vec4(c * a, a);
 }`;
 export const EMBER_VS = `#version 300 es
 layout(location=0) in vec4 a_p; layout(location=1) in float a_k; uniform vec2 u_res; uniform float u_dpr; out vec2 k;
 void main() { k = vec2(a_p.w, a_k); gl_PointSize = a_p.z * u_dpr * 5.; gl_Position = vec4(a_p.x / u_res.x * 2. - 1., 1. - a_p.y / u_res.y * 2., 0., 1.); }`;
 export const EMBER_FS = `#version 300 es
-precision highp float; in vec2 k; out vec4 o; uniform vec3 u_ink[3];
+precision highp float;${NOISE} in vec2 k; out vec4 o; uniform vec3 u_ink[3];
 void main() {
   float d = length(gl_PointCoord - .5) * 2.; vec3 c = u_ink[int(k.y + .5)];
-  o = vec4((mix(c, vec3(1.), .55) * smoothstep(.34, .12, d) + c * .3 * pow(max(1. - d, 0.), 2.5)) * k.x, 0.);
+  o = vec4((mix(c, vec3(1.), .55) * sm(.34, .12, d) + c * .3 * exp(-d * d * 5.) * sm(1., .6, d)) * k.x, 0.);
 }`;
 
 // The scene shows only through a burning heart-shaped hole; the other page is underneath. Red, green and blue
 // are the light of the burning edge, alpha is how much of the scene remains.
-export const BURN = `${HEAD}${NOISE}
-uniform float u_t, u_time; uniform vec2 u_res, u_at; uniform float u_from, u_to;
-// Like smoothstep(0, 1, x), but continuous in every derivative.
-float ease(float x) { x = clamp(x, 1e-3, .999); return 1. / (1. + exp(clamp(1. / x - 1. / (1. - x), -40., 40.))); }
-float d2(vec2 p) { return dot(p, p); }
-float heart(vec2 p) {
-  p.x = abs(p.x); p.y += .637; // the origin is the heart's centre of mass, so it grows evenly around it
-  if (p.y + p.x > 1.) return sqrt(d2(p - vec2(.25, .75))) - sqrt(2.) / 4.;
-  return sqrt(min(d2(p - vec2(0., 1.)), d2(p - .5 * max(p.x + p.y, 0.)))) * sign(p.x - p.y);
-}
+export const BURN = `${HEAD}${NOISE}${SOFT}
+uniform sampler2D u_edge; uniform float u_t, u_time; uniform vec2 u_res, u_at; uniform float u_from, u_to;
+// Distance to the hearts' own outline, with its tip and notch rounded into curves.
+float heart(vec2 p) { vec2 q = clamp(p, -1.45, 1.45); return soft(u_edge, vec2(q.x, -q.y) / 3. + .5) + length(p - q); }
 void main() {
   // Grows by the same proportion every moment, so opening and closing are exact mirrors of each other.
   vec2 px = v * u_res - u_at; float size = u_from * pow(u_to / u_from, u_t);
-  float d = heart(px / size) * size, soft = size * .07;
-  d += (fbm(px / (size * .28) + vec2(0., -u_time * .5)) - .5) * size * .1 * ease(u_t / .35);
+  float d = heart(px / size) * size, glow = size * .05;
+  d += (noise(px / (size * .42) + vec2(0., -u_time * .45)) - .5) * size * .07 * ease(u_t / .5);
   // The edge is a glow like the hearts' own, and it is fully transparent at its smallest, which is still outside the heart.
   float light = ease(u_t / .16) * ease((1. - u_t) / .15), scene = ease(u_t / .16);
-  float hole = 1. / (1. + exp(clamp(d / soft * 4., -40., 40.))), rim = exp(-d * d / (soft * soft * .5)), haze = exp(-d * d / (soft * soft * 7.));
+  float hole = 1. / (1. + exp(clamp(d / glow * 4., -40., 40.))), rim = exp(-d * d / (glow * glow * .5)), haze = exp(-d * d / (glow * glow * 7.));
   vec3 ring = vec3(.76, .43, 1.) * rim * .75 + vec3(.36, .12, .95) * haze * .55;
   ring = 1. - exp(-1.3 * ring) * (1. - .92 * rim * rim * rim); // a white core, joined so that it never clips flat
   o = vec4(ring * light, hole * scene);

@@ -11,3 +11,4 @@
 - Fire colors blend gradually by default; the picker's "Gradual colors" switch turns stripes back on, in the fire, the swatches and the cursor heart. Change the default: `gradual` in `look` (`src/fire.js`).
 - Text is sharp with a violet glow (`--halo` in `src/style.css`). Gradients and the transition's timing follow curves that are smooth in all derivatives (`smooth` in `build.mjs`, `glide` in `src/fire.js`).
 - Fonts: Eagle Lake for the title, Cormorant Upright 700 for everything else, Yuji Boku for 炎. Change them in `src/style.css`.
+- Everything that fades or moves follows curves that are continuous in every derivative. Exceptions: stripe mode, letter shapes, and the fluid simulation's own forces.

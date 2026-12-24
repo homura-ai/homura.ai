@@ -1,3 +1,5 @@
+import { brush, inherit, knock, loose, settle } from './motion.js';
+
 const $ = (id) => document.getElementById(id);
 const body = document.body, toast = $('toast');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -19,8 +21,8 @@ async function go(view, push = true) {
   body.dataset.moving = view;
   sync();
   const box = $('gate').getBoundingClientRect();
-  if (view === 'enter') { scene.start(box); await scene.pass(1, box); }
-  else { await scene.pass(-1, box); scene.stop(); }
+  if (view === 'enter') { scene.start(box, home); await scene.pass(1, box); }
+  else { await scene.pass(-1, box); inherit(home, scene.great); wake(); scene.stop(); }
   body.dataset.view = view;
   delete body.dataset.moving;
   document.title = TITLES[view];
@@ -29,6 +31,19 @@ async function go(view, push = true) {
   if (want !== view) go(want, false);
   arm();
 }
+
+/* ---------- The home page's heart moves like the ones by the fire ---------- */
+const home = loose(), art = $('gate').firstElementChild;
+let frame = 0, then = 0;
+function sway(now) {
+  settle(home, Math.min(1 / 30, (now - then) / 1000)); then = now;
+  art.style.transform = `translate(${home.ox}px, ${home.oy}px) rotate(${home.turn}rad) scale(${1 + home.swell})`;
+  const still = !home.pushes.length && ['ox', 'oy', 'vx', 'vy', 'turn', 'turnV', 'swell', 'swellV'].every((k) => Math.abs(home[k]) < 0.0005);
+  frame = still ? 0 : requestAnimationFrame(sway);
+}
+const wake = () => { if (!frame && !calm.matches) { then = performance.now(); frame = requestAnimationFrame(sway); } };
+$('gate').addEventListener('pointermove', (e) => { brush(home, e.movementX || 0, e.movementY || 0); wake(); });
+$('gate').addEventListener('pointerdown', (e) => { const b = $('gate').getBoundingClientRect(); knock(home, b.x + b.width / 2 - e.clientX, b.y + b.height / 2 - e.clientY, b.width); wake(); });
 
 const plain = (e) => !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button);
 $('gate').addEventListener('click', (e) => { if (plain(e)) { e.preventDefault(); go('enter'); } });

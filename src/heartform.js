@@ -36,7 +36,18 @@ export function heartTextures(gl) {
   const A = 256, k = A / 108 / HEART_ROOM, solid = paint(A, (g) => { g.setTransform(k, 0, 0, k, A / 2, A / 2); g.translate(-50, -50); g.fill(new Path2D(HEART)); });
   const glow = new Float32Array(A * A * 4).fill(1);
   blur(solid, A, (0.07 * A) / HEART_ROOM).forEach((x, i) => (glow[i * 4] = x));
+  // Distance to the outline over a square three hearts wide, blurred so its corners become curves.
+  const D = 192, path = document.createElementNS('http://www.w3.org/2000/svg', 'path'); path.setAttribute('d', HEART);
+  const far = path.getTotalLength(), line = Array.from({ length: 400 }, (_, i) => { const p = path.getPointAtLength((i / 400) * far); return [(p.x - 50) / 108, (p.y - 50) / 108]; });
+  const inside = paint(D, (g) => { const z = D / 108 / 3; g.setTransform(z, 0, 0, z, D / 2, D / 2); g.translate(-50, -50); g.fill(new Path2D(HEART)); }), gap = new Float32Array(D * D * 4);
+  for (let y = 0; y < D; y++) for (let x = 0; x < D; x++) {
+    const X = ((x + 0.5) / D - 0.5) * 3, Y = ((y + 0.5) / D - 0.5) * 3, i = (y * D + x) * 4; let best = 9;
+    for (const [a, b] of line) best = Math.min(best, (a - X) ** 2 + (b - Y) ** 2);
+    gap[i + 3] = Math.sqrt(best) * (inside[i + 3] > 127 ? -255 : 255);
+  }
+  const edge = new Float32Array(D * D * 4); blur(gap, D, D * 0.022).forEach((x, i) => (edge[i * 4] = x));
   return {
+    edge: make(() => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, D, D, 0, gl.RGBA, gl.FLOAT, edge)),
     aura: make(() => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, A, A, 0, gl.RGBA, gl.FLOAT, glow)),
     shape: make(() => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, S, S, 0, gl.RGBA, gl.UNSIGNED_BYTE, out)),
   };
