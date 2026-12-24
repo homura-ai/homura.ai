@@ -41,6 +41,7 @@ body[data-view=home]:not([data-moving]) #enter, body[data-view=enter]:not([data-
 #gate i, .nogl .heart.great::before { background: url(/heart-glyph.webp) center/100% no-repeat var(--heart); }
 #gate { transition: filter .5s smooth-ease; }
 #gate:hover { filter: brightness(1.12); }
+#gate, .heart { touch-action: none; } /* a finger can flick them too */
 #gate i { pointer-events: none; } /* its glow reaches past the link */
 /* 72 beats per minute, as one smooth swell of light */
 @keyframes beat { smooth-beat(.13) }

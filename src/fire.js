@@ -394,7 +394,7 @@ export async function createScene({ calm }) {
       // Between pages, the scene is cut to the burning hole and the great heart stays on top of both.
       const g = passing.box;
       gl.blendFuncSeparate(gl.ONE, gl.SRC_ALPHA, gl.ZERO, gl.SRC_ALPHA);
-      P.burn.set({ edge: art.edge, t: passing.t, time, res, at: [g.x, H - g.y], from: g.size * 1.1, to: Math.hypot(W, H) * 3.2 });
+      P.burn.set({ edge: art.edge, turn: hearts[0].turn, t: passing.t, time, res, at: [g.x, H - g.y], from: g.size * 1.1, to: Math.hypot(W, H) * 3.2 });
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     }

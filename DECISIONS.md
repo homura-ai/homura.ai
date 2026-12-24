@@ -7,7 +7,7 @@
 - The home page text under the title is Homura's own. Change it in `src/page.html` and `build.mjs`.
 - A heart is one shape in one color whose opacity fades outwards; burning hearts are a brighter color. Change it: `HEART_FS` (`src/shaders.js`).
 - The picker sets the first fire, second fire and hearts' fire separately, from 15 palettes plus Custom; "Both" sets the first two together. Edit palettes in `PALETTES` (`src/fire.js`).
-- Hearts and the 炎 are solid at the middle and thin a little towards an edge softened by one Gaussian blur. Change it: `exp` in `HEART_FS` (`src/shaders.js`), or the blur width `0.035` in `src/heartform.js`, then rerun `tools/bake-heart.mjs`.
+- Hearts are solid in the middle and fade outwards through ever larger hearts. Change it: `FADE` and the power beside it in `src/heartform.js`, then rerun `tools/bake-heart.mjs`.
 - Fire colors blend gradually by default; the picker's "Gradual colors" switch turns stripes back on, in the fire, the swatches and the cursor heart. Change the default: `gradual` in `look` (`src/fire.js`).
 - Text is sharp with a violet glow (`--halo` in `src/style.css`). Gradients and the transition's timing follow curves that are smooth in all derivatives (`smooth` in `build.mjs`, `glide` in `src/fire.js`).
 - Fonts: Homura Chancery for all text, Yuji Boku for 炎. Homura Chancery is Black Chancery (Doug Miles and Earl Allen, public domain) with the lowercase and digits lowered to stand on the capitals' line; `tools/font/lower.py` makes it. It has one weight.
@@ -19,3 +19,5 @@
 - Nothing on screen changes in one step: colors, swatches, panel, toast, resizing and the first page load all ease. Exceptions: focus outlines, native color pickers, losing WebGL, and returning to a tab.
 - Without WebGL 2, or if the fire can't start, the page keeps its hearts, says why, and hides the fire's controls (`chill` in `src/fire.js`).
 - On short screens the home page scrolls and the heart shrinks a little.
+- After 15 seconds without a click the page hints at what to click; until a heart has made a full turn, a second hint about spinning takes turns with it. Change them: `hints` in `src/app.js`.
+- The ring between the pages turns with the heart (`turn` in `BURN`).

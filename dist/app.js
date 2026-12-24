@@ -1,4 +1,4 @@
-import { brush, inherit, knock, loose, settle } from './motion.js';
+import { brush, inherit, knock, loose, settle, turns } from './motion.js';
 
 const $ = (id) => document.getElementById(id);
 const body = document.body, toast = $('toast');
@@ -92,15 +92,26 @@ const COLD = 'The fire won’t light. Check your connection and try again.';
 let idle;
 const say = (text) => { toast.textContent = text; toast.classList.add('on'); };
 function hush() { clearTimeout(idle); toast.classList.remove('on'); }
-function arm() {
-  clearTimeout(idle);
-  idle = setTimeout(() => {
-    if (busy || (body.dataset.view === 'enter' && (!scene || scene.cold))) return;
-    const verb = matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click';
-    say(body.dataset.view === 'home' ? `The heart is waiting. ${verb} it.`
-      : scene.heartLit ? `The fire is hungry. ${verb} it.` : `The heart is still cold. ${verb} the fire.`);
-  }, 15000);
+const SPIN = 'The heart can spin. Flick its edge.';
+function hints() {
+  const verb = matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click', home = body.dataset.view === 'home';
+  if (!home && (!scene || scene.cold)) return [];
+  const first = home ? `The heart is waiting. ${verb} it.` : scene.heartLit ? `The fire is hungry. ${verb} it.` : `The heart is still cold. ${verb} it.`;
+  return turns.full || calm.matches ? [first] : [first, SPIN];
 }
+// Each hint gets fifteen seconds, then fades into the next. hush() stops the timer, and with it the whole round.
+const wait = (ms) => new Promise((done) => (idle = setTimeout(done, ms)));
+async function arm() {
+  clearTimeout(idle);
+  for (let n = 0; ; n++) {
+    await wait(15000);
+    const all = hints(), text = all[n % all.length];
+    if (busy || !text) return;
+    if (toast.classList.contains('on') && toast.textContent !== text) { toast.classList.remove('on'); await wait(850); }
+    say(text);
+  }
+}
+turns.heard = () => { if (toast.classList.contains('on') && toast.textContent === SPIN) { hush(); arm(); } };
 for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { hush(); arm(); });
 
 if (body.dataset.view === 'enter') load().then((s) => s.start()).catch((e) => { console.error(e); say(COLD); });
