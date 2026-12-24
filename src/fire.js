@@ -104,7 +104,7 @@ export async function createScene({ calm }) {
       const main = !i && !j, x = W / 2 + i * dx, y = H / 2 + j * dy, d = Math.hypot(i * dx, j * dy);
       if (!main && (d < big * 0.6 + pip * 0.75 || x < pip * 0.7 || x > W - pip * 0.7 || y < 62 + pip * 0.6 || y > H * 0.9 - pip * 0.5)) continue;
       const key = `${i},${j}`, el = document.createElement('button'), size = main ? big : pip;
-      const h = { key, main, x, y, d, size, el, seed: rand(i * 17 + j * 5 + 3), lit: lit.has(key), fire: lit.has(key) ? 1 : 0, fireV: 0, ox: 0, oy: 0, turn: 0, turnV: 0, vx: 0, vy: 0, kick: 0, at: 0 };
+      const h = { key, main, x, y, d, size, el, seed: rand(i * 17 + j * 5 + 3), lit: lit.has(key), fire: lit.has(key) ? 1 : 0, fireV: 0, ox: 0, oy: 0, turn: 0, turnV: 0, swell: 0, swellV: 0, vx: 0, vy: 0, kick: 0, at: 0 };
       el.type = 'button'; el.className = main ? 'heart great' : 'heart';
       el.setAttribute('aria-label', main ? 'Light the great heart' : 'Light this heart');
       el.style.cssText = `left:${x}px;top:${y}px;width:${size}px;height:${size}px`;
@@ -124,7 +124,11 @@ export async function createScene({ calm }) {
     burst(h.x, h.y, h.size, 2, h.main ? 40 : 9);
   }
   function touch(h) {
-    h.kick = 1.6; h.turnV += (Math.random() - 0.5) * 5;
+    h.kick = 1.6;
+    // Knock it away from the cursor; springs bring it back.
+    const dx = mouse.on ? h.x - mouse.x : 0, dy = mouse.on ? h.y - mouse.y : 0, r = h.size / 2, push = 260 + h.size * 1.6;
+    h.vx += clamp(dx / r, -1, 1) * push; h.vy += (clamp(dy / r, -1, 1) - 0.6) * push;
+    h.turnV += (clamp(dx / r, -1, 1) || Math.random() - 0.5) * 4.5; h.swellV += 2.6;
     if (h.main) boom(h.x, h.y, 26, 0.55);
     if (h.main && h.lit) for (const o of hearts) { ignite(o, o.d / 650); if (o !== h) { const f = 900 / (1 + o.d / 220); o.vx += ((o.x - h.x) / o.d) * f; o.vy += ((o.y - h.y) / o.d) * f; } }
     if (h.lit) burst(h.x, h.y, h.size, 2, h.main ? 40 : 8);
@@ -165,9 +169,10 @@ export async function createScene({ calm }) {
       h.vx += (-h.ox * 120 - h.vx * 7) * dt; h.vy += (-h.oy * 120 - h.vy * 7) * dt;
       h.ox += h.vx * dt; h.oy += h.vy * dt;
       h.turnV += (-h.turn * 90 - h.turnV * 5) * dt; h.turn += h.turnV * dt;
+      h.swellV += (-h.swell * 170 - h.swellV * 8) * dt; h.swell += h.swellV * dt;
       h.kick *= Math.exp(-dt * 5);
       h.beat = pulseAt(pageTime() - h.d / 2600);
-      h.pulse = Math.max(0, h.pop);
+      h.pulse = Math.max(0, h.pop) * (1 + h.swell);
       if (h.lit && Math.random() < dt * (h.main ? 7 : 0.7)) ember(h.x + (Math.random() - 0.5) * h.size * 0.8, h.y - h.size * 0.45, 2, (Math.random() - 0.5) * 50);
     }
     if (level > 0.03 && Math.random() < dt * (10 + level * 60)) ember(Math.random() * W, H * (1 - level * Math.random() * 0.8), Math.random() < 0.5 ? 0 : 1, (Math.random() - 0.5) * 60, -mix(60, 200, Math.random()) - level * 160);
