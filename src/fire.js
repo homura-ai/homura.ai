@@ -153,6 +153,7 @@ export async function createScene({ calm }) {
   let freed = false, hearts = [], embers = [], blasts = [], blast = [0, 0, 0, 0.1];
   const mouse = { x: -999, y: -999, px: -999, py: -999, vx: 0, vy: 0, on: false, seen: 0, glow: 0 };
   const pageTime = () => performance.now() / 1000;
+  let weak = false; // the browser draws the home page too slowly for a burning cursor there
   let place = 'home', still = 0; // which page the canvas is drawing for, and how long the home page has had no cursor
   let passing = null; // the change between pages: { dir, t, box, done }
   // Where a heart is drawn. Between pages the great heart glides from the home page's heart to its place here.
@@ -382,14 +383,17 @@ export async function createScene({ calm }) {
     flagged(flag, step(turned));
   }
 
-  let slow = 0;
+  let slow = 0, lag = 0;
   function frame(now) {
     raf = requestAnimationFrame(frame);
     const gap = (now - last) / 1000; last = now;
     const dt = clamp(gap, 0.002, 1 / 30) * (calm.matches ? 0.35 : 1);
     slow = gap > 0.022 && gap < 0.25 ? slow + 1 : Math.max(0, slow - 0.5);
-    if (slow > 40 && quality > 0.45) { quality *= 0.8; slow = 0; resize(); }
+    // Over a second and a half below about 22 frames a second.
+    if (place === 'home') { lag = gap > 0.045 && gap < 0.6 ? lag + gap : Math.max(0, lag - gap * 2); if (lag > 1.5) weak = true; }
+    else if (slow > 40 && quality > 0.45) { quality *= 0.8; slow = 0; resize(); }
     if (place === 'home') {
+      if (weak) mouse.on = false;
       // The home page only needs the canvas while there is a cursor to draw.
       still = mouse.on || mouse.seen > 0 ? 0 : still + gap;
       if (still > 1.5) { cancelAnimationFrame(raf); raf = 0; }
@@ -413,7 +417,7 @@ export async function createScene({ calm }) {
     if (place === 'home' && e.pointerType !== 'mouse') return;
     const ui = e.target.closest?.('.ui'), fresh = !mouse.on;
     mouse.x = e.clientX; mouse.y = e.clientY; if (fresh) { mouse.px = mouse.x; mouse.py = mouse.y; mouse.vx = mouse.vy = 0; }
-    mouse.on = !ui && (e.pointerType === 'mouse' || e.type !== 'pointerup');
+    mouse.on = !ui && !(weak && place === 'home') && (e.pointerType === 'mouse' || e.type !== 'pointerup');
     if (running && !raf && mouse.on) { resize(); spin(); }
     for (const h of hearts) {
       const dx = h.x - mouse.x, dy = h.y - mouse.y, d = Math.hypot(dx, dy) || 1, r = h.size * 0.75;
