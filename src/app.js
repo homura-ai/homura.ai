@@ -6,6 +6,9 @@ let scene, loading, busy = false;
 
 const load = () => (loading ??= import('./fire.js').then((m) => m.createScene({ calm })).then((s) => (scene = s)));
 
+// Both pages' hearts beat on one clock, so nothing jumps when one takes over from the other.
+const sync = () => { for (const a of $('gate').firstElementChild.getAnimations()) a.startTime = 0; };
+
 async function go(view, push = true) {
   if (busy || body.dataset.view === view) return;
   busy = true;
@@ -14,6 +17,7 @@ async function go(view, push = true) {
   await load();
   // Both pages are on screen while one burns into the other. The heart in the middle belongs to both.
   body.dataset.moving = view;
+  sync();
   const box = $('gate').getBoundingClientRect();
   if (view === 'enter') { scene.start(box); await scene.pass(1, box); }
   else { await scene.pass(-1, box); scene.stop(); }
@@ -49,3 +53,4 @@ for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { hu
 if (body.dataset.view === 'enter') load().then((s) => s.start());
 else (window.requestIdleCallback ?? setTimeout)(() => load());
 arm();
+sync();

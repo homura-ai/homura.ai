@@ -21,6 +21,8 @@ const curves = {
 };
 const smooth = (css) => css
   .replace(/smooth\((\w+), #(\w\w)(\w\w)(\w\w), ([\d.]+)\)/g, (_, kind, r, g, b, alpha) => Array.from({ length: 41 }, (_, i) => `rgb(${[r, g, b].map((h) => parseInt(h, 16)).join(' ')} / ${(curves[kind](i / 40) * alpha).toFixed(4)}) ${i * 2.5}%`).join(', '))
+  .replaceAll('smooth-ease', `linear(${Array.from({ length: 41 }, (_, i) => step(i / 40).toFixed(4)).join(', ')})`)
+  .replace(/smooth-beat\(([\d.]+)\)/g, (_, k) => Array.from({ length: 33 }, (_, i) => `${i * 3.125}% { filter: brightness(${(1 + k * (0.5 - 0.5 * Math.cos((i / 16) * Math.PI))).toFixed(4)}) }`).join(' '))
   .replace(/smooth-edges\((\d+)px\)/g, (_, w) => {
     const s = Array.from({ length: 17 }, (_, i) => [step(i / 16).toFixed(4), ((i / 16) * w).toFixed(2)]);
     return [...s.map(([a, p]) => `rgb(0 0 0 / ${a}) ${p}px`), ...s.toReversed().map(([a, p]) => `rgb(0 0 0 / ${a}) calc(100% - ${p}px)`)].join(', ');

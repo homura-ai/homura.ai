@@ -40,6 +40,11 @@ const FIRES = { one: 'First', two: 'Second', hearts: 'Hearts' };
 const PERIOD = 60 / 72, START = 0.1, TOP = 0.86, TAU = Math.PI * 2;
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const mix = (a, b, t) => a + (b - a) * t;
+// Rises from 0 to 1 with every derivative continuous, including where it starts and stops.
+const step = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : 1 / (1 + Math.exp(1 / x - 1 / (1 - x))));
+// The page transition's clock. It leaves (or reaches) the heart with zero speed, acceleration and every higher
+// derivative; its other end is off screen.
+export const glide = (k) => (k <= 0 ? 0 : Math.exp(0.85 * (1 - 1 / k)));
 const rand = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
 const rgb = (h) => [1, 3, 5].map((i) => (parseInt(h.slice(i, i + 2), 16) / 255) ** 2.2);
 
@@ -189,7 +194,7 @@ export async function createScene({ calm }) {
     if (embers.length < EMBERS) embers.push({ x, y, kind, vx, vy, age: 0, dur: mix(0.8, 2.8, Math.random()), size: mix(1.3, 3.6, Math.random() ** 2), seed: Math.random() * 99 });
   }
   // One smooth swell of light per beat, 72 a minute. It never changes a heart's size.
-  const pulseAt = (t) => (calm.matches ? 0.3 : (0.5 - 0.5 * Math.cos((t / PERIOD) * TAU)) ** 1.6);
+  const pulseAt = (t) => (calm.matches ? 0.3 : 0.5 - 0.5 * Math.cos((t / PERIOD) * TAU));
 
   function update(dt) {
     time += dt;
@@ -204,7 +209,7 @@ export async function createScene({ calm }) {
     const age = time - born, great = hearts[0];
     if (!passing && great && Math.hypot(great.x - mouse.x, great.y - mouse.y) > great.size * 0.6) freed = true;
     for (const h of hearts) {
-      h.pop = h.main ? 1 : clamp((age - 0.35 - h.d / 1100) / 0.7); h.pop = h.pop < 1 ? 1 - (1 - h.pop) ** 3 * Math.cos(h.pop * 6) : 1;
+      h.pop = h.main ? 1 : step((age - 0.35 - h.d / 1100) / 0.8);
       // A heart catches when real flames, or the cursor's own, stay on it; it cools if they leave.
       if (!h.lit) {
         const byHand = mouse.on && Math.hypot(h.x - mouse.x, h.y - mouse.y) < h.size * 0.5;
@@ -331,8 +336,8 @@ export async function createScene({ calm }) {
     const dt = clamp(gap, 0.002, 1 / 30) * (calm.matches ? 0.35 : 1);
     if (passing) {
       passing.at ??= now;
-      const k = Math.min(1, (now - passing.at) / 2300);
-      passing.t = (passing.dir > 0 ? k : 1 - k) ** 1.9; // slow near the heart, whichever way it goes
+      const k = Math.min(1, (now - passing.at) / 2100);
+      passing.t = glide(passing.dir > 0 ? k : 1 - k);
       if (k === 1) { const { done } = passing; if (passing.dir > 0) passing = null; done(); if (!running) return; }
     }
     update(dt);

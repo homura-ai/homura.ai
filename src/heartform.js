@@ -23,7 +23,7 @@ export function heartTextures(gl) {
   gl.getExtension('EXT_color_buffer_float'); // needed to build mipmaps of the surface
   const S = 512, out = new Uint8Array(S * S * 4);
   // The glyph, softened once (green) and as a wide glow (blue).
-  const a = paint(S, (g) => g.fill(new Path2D(HEART))), sign = paint(S, glyph), b = blur(sign, S, 5), c = blur(sign, S, 13);
+  const a = paint(S, (g) => g.fill(new Path2D(HEART))), sign = paint(S, glyph), b = blur(sign, S, 1.6), c = blur(sign, S, 15);
   for (let i = 0; i < S * S; i++) out.set([a[i * 4 + 3], b[i] * 255, c[i] * 255, 255], i * 4);
 
   const make = (fill) => {

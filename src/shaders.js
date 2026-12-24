@@ -205,7 +205,7 @@ void main() {
   float ink = s.g;
   float fade = exp(-dot(mid, mid) * 9.);
   vec3 pale = mix(c, vec3(1.12, 1.04, 1.15), .9 * fade + .05);
-  c = mix(c, pale, (1. - (1. - ink) * (1. - s.b * .16)) * u_glyph);
+  c = mix(c, pale, (1. - (1. - ink) * exp(-s.b * 2.2)) * u_glyph);
   o = vec4(min(c, 1.) * a, a);
 }`;
 export const EMBER_VS = `#version 300 es
@@ -222,6 +222,8 @@ void main() {
 // are the light of the burning edge, alpha is how much of the scene remains.
 export const BURN = `${HEAD}${NOISE}
 uniform float u_t, u_time; uniform vec2 u_res, u_at; uniform float u_from, u_to;
+// Like smoothstep(0, 1, x), but continuous in every derivative.
+float ease(float x) { x = clamp(x, 1e-3, .999); return 1. / (1. + exp(clamp(1. / x - 1. / (1. - x), -40., 40.))); }
 float d2(vec2 p) { return dot(p, p); }
 float heart(vec2 p) {
   p.x = abs(p.x); p.y += .637; // the origin is the heart's centre of mass, so it grows evenly around it
@@ -232,9 +234,9 @@ void main() {
   // Grows by the same proportion every moment, so opening and closing are exact mirrors of each other.
   vec2 px = v * u_res - u_at; float size = u_from * pow(u_to / u_from, u_t);
   float d = heart(px / size) * size, soft = size * .07;
-  d += (fbm(px / (size * .28) + vec2(0., -u_time * .5)) - .5) * size * .1 * smoothstep(0., .35, u_t);
+  d += (fbm(px / (size * .28) + vec2(0., -u_time * .5)) - .5) * size * .1 * ease(u_t / .35);
   // The edge is a glow like the hearts' own, and it is fully transparent at its smallest, which is still outside the heart.
-  float light = smoothstep(0., .42, u_t) * smoothstep(1., .85, u_t), scene = smoothstep(0., .34, u_t);
+  float light = ease(u_t / .16) * ease((1. - u_t) / .15), scene = ease(u_t / .16);
   float hole = 1. / (1. + exp(clamp(d / soft * 4., -40., 40.))), rim = exp(-d * d / (soft * soft * .5)), haze = exp(-d * d / (soft * soft * 7.));
   o = vec4((vec3(.76, .43, 1.) * rim * .75 + vec3(.36, .12, .95) * haze * .55) * light, hole * scene);
 }`;
