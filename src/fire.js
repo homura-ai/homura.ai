@@ -24,7 +24,7 @@ export async function bakeHeart(size) {
   const c = document.createElement('canvas'); c.width = c.height = size;
   const gl = c.getContext('webgl2', { preserveDrawingBuffer: true, antialias: false }), dark = surface(gl, 1, 1, gl.RGBA8), t = heartTextures(gl);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, size, size); gl.bindVertexArray(gl.createVertexArray());
-  program(gl, S.QUAD_VS, S.HEART_FS).set({ ...t, b1: dark, b2: dark, res: [size, size], box: [size / 2, size / 2, size, size], turn: 0, dye: HEART_DYE, n: 1, glyph: 1, lit: 0, beat: 0.35, time: 26, solid: 0, aspect: 1 });
+  program(gl, S.QUAD_VS, S.HEART_FS).set({ ...t, b1: dark, b2: dark, res: [size, size], box: [size / 2, size / 2, size, size], turn: 0, dye: HEART_DYE, n: 1, glyph: 1, lit: 0.8, beat: 0.4, time: 26, solid: 0, aspect: 1 });
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   return c.toDataURL('image/webp', 0.92);
 }
@@ -230,7 +230,7 @@ export async function createScene({ calm }) {
     const room = S.HEART_ROOM, lit = { ...art, time, solid: 0, b1: blur[3], b2: blur[5], res, aspect };
     for (const h of hearts) if (h.pulse > 0.02) {
       const s = h.size * h.pulse * room, bob = calm.matches ? 0 : Math.sin(time * 0.9 + h.seed * TAU) * h.size * 0.035;
-      quad(P.heart, { ...lit, time: time + h.seed * 60, box: [h.x + h.ox, h.y + h.oy + bob, s, s], turn: h.turn, dye: HEART_DYE, n: 1, glyph: h.main ? 1 : 0, lit: clamp(h.fire), beat: h.beat + h.kick });
+      quad(P.heart, { ...lit, time: time + h.seed * 60, box: [h.x + h.ox, h.y + h.oy + bob, s, s], turn: h.turn, dye: HEART_DYE, n: 1, glyph: h.main ? 1 : 0, lit: mix(0.6, 1.7, clamp(h.fire)), beat: h.beat + h.kick });
     }
     embers.forEach((p, i) => { const a = p.age / p.dur; dotData.set([p.x, p.y, p.size, Math.min(1, a * 8) * (1 - a) ** 1.4 * (0.65 + 0.35 * Math.sin(p.age * 23 + p.seed)), p.kind], i * 5); });
     if (embers.length) {

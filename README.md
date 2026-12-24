@@ -1,6 +1,6 @@
 # homura.ai
 
-Static site, no dependencies. `node build.mjs` writes it to `dist/`.
+Static site, no dependencies. `node build.mjs` writes it to `dist/`; `node build.mjs <folder>` writes a separate copy for testing.
 
 - `src/page.html`: the shell for both `/` and `/enter`
 - `src/app.js`: page changes, history, the 15-second toast
@@ -10,4 +10,3 @@ Static site, no dependencies. `node build.mjs` writes it to `dist/`.
 - `src/heart.mjs`, `src/heartform.js`: the heart's shape and the textures made from it
 - `tools/bake-heart.mjs`: renders `public/heart.webp`, the home page heart, from the live shader. Run it after changing how hearts look, then build again.
 
-Preview: `python3 -m http.server 4872 --bind 127.0.0.1 -d dist`

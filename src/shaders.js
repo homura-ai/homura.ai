@@ -35,7 +35,7 @@ void main() {
   float bed = smoothstep(.018 + .05 * u_level, 0., v.y);
   // Fine flicker at the base stretches into filaments as it rises.
   float fine = noise(vec2(p.x * 34., u_time * 7.)) * .6 + noise(vec2(p.x * 80. + 5., u_time * 12.)) * .4;
-  float side = smoothstep(.35, .65, .5 + .5 * sin(p.x * 8. + 1.7 * sin(p.x * 2.3 - u_time * .23) + u_time * .19) + .35 * (noise(vec2(p.x * 9., u_time * .6)) - .5));
+  float side = smoothstep(.35, .65, .5 + .5 * sin(p.x * 27. + 1.3 * sin(p.x * 5.3 - u_time * .23) + u_time * .3) + .3 * (noise(vec2(p.x * 18., u_time * .6)) - .5));
   float heat = bed * (.25 + tongue * mix(1.2, .95, u_level)) * smoothstep(.05, .7, fine + tongue * .12) * u_power;
   o = vec4(heat * (1. - side), heat * side, 0., 0.);
 }`;
@@ -67,7 +67,9 @@ void main() {
   float dx = (v.x - .5) * u_aspect / u_main;
   cool.z = mix(cool.z, cool.z * .3, exp(-dx * dx * 2.5) * smoothstep(.5 - u_main * .5, .5, v.y));
   c = max(c - u_dt * (cool * (.55 + .45 * c) + 4. * max(c - .95, 0.)), 0.);
-  o = max(c, texture(u_emit, v));
+  vec4 fresh = texture(u_emit, v); o = max(c, fresh);
+  // Where the two fires meet they share their heat rather than adding it up.
+  o.xy *= max(c.x + c.y, fresh.x + fresh.y) / max(o.x + o.y, 1e-4);
 }`;
 export const FORCE = `${HEAD}${NOISE}
 uniform sampler2D u_vel, u_heat, u_solid; uniform float u_dt, u_aspect, u_time, u_wind, u_level; uniform vec2 u_px;
@@ -130,7 +132,7 @@ void main() {
   h.xy *= .36 + .48 * sheet * sheet + .26 * fine * fine * (.4 + sheet);
   h.xy *= mix(1., .86, u_level); h.zw *= .8;
   float fire = h.x + h.y, s = fire > 1e-4 ? h.y / fire : 0.;
-  s = smoothstep(.15, .85, s);
+  s = smoothstep(.36, .64, s);
   vec3 c = mix(ramp(u_one, fire), ramp(u_two, fire), s) + ramp(u_vio, h.z);
   float t = smoothstep(.35, .65, .5 + (v.x - u_hand.x) * u_aspect * 9. + .9 * (noise(vec2(v.x * u_aspect, v.y - u_time * .3) * 14.) - .5));
   c += mix(ramp(u_one, h.w), ramp(u_two, h.w), t);
@@ -173,19 +175,24 @@ void main() {
   // The heart keeps its true shape; only the glow around it wavers.
   vec2 w = vec2(noise(e * 2.6 + id + vec2(0., -u_time * .3)), noise(e * 3.2 + id + vec2(19., -u_time * .26))) - .5;
   vec2 a = texture(u_aura, vec2(q.x, 1. - q.y)).rg * border;
-  vec2 far = texture(u_aura, vec2(q.x, 1. - q.y) + w * .06).rg * border;
+  vec2 far = texture(u_aura, vec2(q.x, 1. - q.y) + w * .11).rg * border;
   float mist = fbm((e - .5) * 2.2 + w * .8 + id + vec2(0., -u_time * .17));
-  float core = smoothstep(.05, .95, a.r) * (.82 + .28 * mist), halo = far.g * (.55 + .75 * mist);
+  float core = a.r * a.r * (.62 + .6 * mist), halo = far.g * (.55 + .75 * mist);
   vec3 base = u_dye[0], pale = mix(base, vec3(.6, .3, 1.), .55);
   // Colour drifts between blue-violet and rose, so no two parts are quite the same.
-  vec3 hue = mix(vec3(.12, .03, .95), vec3(.24, .03, .85), smoothstep(.3, .7, noise(e * 1.9 + id + u_time * .07) + (e.y - .5) * .25));
-  float glow = 1. + .7 * u_beat + .55 * u_lit;
+  vec3 hue = mix(vec3(.12, .03, .95), vec3(.45, .05, .8), smoothstep(.3, .7, noise(e * 1.9 + id + u_time * .07) + (e.y - .5) * .25));
+  float glow = 1. + .45 * u_beat + .55 * u_lit;
   vec3 body = mix(mix(base, hue, .55), pale, core * core * (.3 + .45 * u_lit)) * glow * .95;
   body += (texture(u_b1, v).rgb * .04 + texture(u_b2, v).rgb * .08) * core;
-  float veil = clamp(core * .92 + halo * (.3 + .34 * u_beat), 0., 1.);
+  // The violet corona that hugs the heart, as if it were already burning.
+  float ring = smoothstep(.08, .95, texture(u_aura, (vec2(q.x, 1. - q.y) - .5) / 1.17 + .5 + w * .012).r) * border;
+  vec3 corona = tone(mix(vec3(.09, .01, .9), vec3(.3, .06, 1.1), ring) * (.7 + .5 * ring + .25 * u_beat)) * ring * (.8 + .3 * mist) * (.62 + .38 * u_lit);
+  float veil = clamp(core * .92 + halo * (.36 + .12 * u_beat), 0., 1.);
   vec4 s = texture(u_shape, t); float ink = s.g * u_glyph, shine = s.b * u_glyph * (.4 + .35 * u_beat);
   vec3 c = tone(body) * veil + tone(vec3(.6, .35, 1.)) * shine * .5 * (1. - ink);
-  o = vec4(mix(c, vec3(1., .98, 1.), ink * .96), mix(veil * .7, 1., ink));
+  c += corona * (1. - veil * .85);
+  float cover = max(veil * .92, ring * .85);
+  o = vec4(mix(c, vec3(1., .98, 1.), ink * .96), mix(cover, 1., ink));
 }`;
 export const EMBER_VS = `#version 300 es
 layout(location=0) in vec4 a_p; layout(location=1) in float a_k; uniform vec2 u_res; uniform float u_dpr; out vec2 k;

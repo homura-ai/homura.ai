@@ -1,8 +1,8 @@
-// node build.mjs: writes the finished static site to dist/
+// node build.mjs [folder]: writes the finished static site to dist/, or to the given folder
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { HEART } from './src/heart.mjs';
 const here = new URL('.', import.meta.url).pathname;
-const dist = here + 'dist/';
+const dist = process.argv[2] ? process.argv[2].replace(/\/*$/, '/') : here + 'dist/';
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(dist + 'enter', { recursive: true });
 cpSync(here + 'public', dist, { recursive: true });
@@ -13,5 +13,5 @@ writeFileSync(dist + 'icon.svg', `<svg xmlns="http://www.w3.org/2000/svg" viewBo
 
 const page = readFileSync(here + 'src/page.html', 'utf8');
 const render = (o) => Object.entries(o).reduce((s, [k, v]) => s.replaceAll(`{{${k}}}`, v), page);
-writeFileSync(dist + 'index.html', render({ view: 'home', path: '/', title: 'Homura', description: 'I am Earth’s foremost Axis-Aligned Arch-Witch of Absolution, and the nascent arcane promulgatory master of Violet Demonic magic. For it is none other than I, Homura, the omnipotent wielder of the ultimate cosmic power, the power to alter time itself!' }));
+writeFileSync(dist + 'index.html', render({ view: 'home', path: '/', title: 'Homura', description: 'I am Homura. I am Earth’s foremost Axis-Aligned Arch-Witch of Absolution, and the nascent arcane promulgatory master of Violet Demonic magic. For it is none other than I, Homura, the omnipotent wielder of the ultimate cosmic power, the power to alter time itself!' }));
 writeFileSync(dist + 'enter/index.html', render({ view: 'enter', path: '/enter', title: 'Homura 炎', description: 'The fire of Homura. Feed it, and see what catches.' }));
