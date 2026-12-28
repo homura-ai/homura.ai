@@ -251,7 +251,13 @@ uniform sampler2D u_edge; uniform float u_turn;
 // Distance to the hearts' own outline, with its tip and notch rounded into curves.
 float heart(vec2 p) { vec2 q = clamp(p, -1.45, 1.45); return soft(u_edge, vec2(q.x, -q.y) / 3. + .5) + length(p - q); }
 // Turned the way the great heart is turned.
-vec2 turned(vec2 p) { float c = cos(u_turn), s = sin(u_turn); return vec2(p.x * c - p.y * s, p.x * s + p.y * c); }`;
+vec2 turned(vec2 p) { float c = cos(u_turn), s = sin(u_turn); return vec2(p.x * c - p.y * s, p.x * s + p.y * c); }
+// How far p is outside the burning ring, which wavers. t is how far the ring has come, from 0 to 1.
+float outside(vec2 p, float size, float t, float time) {
+  return heart(p / size) * size + (noise(p / (size * .42) + vec2(0., -time * .45)) - .5) * size * .07 * ease(t / .5);
+}
+// What is inside the ring, up to where it glows brightest.
+float within(float d, float size) { return 1. / (1. + exp(clamp(d / (size * .05) * 4., -40., 40.))); }`;
 // For the recording in past.js: heat in eight bits, and back again somewhere between two pictures.
 export const PACK = `${HEAD}
 uniform sampler2D u_src;
@@ -372,21 +378,22 @@ void main() {
   // Grows by the same proportion every moment, so opening and closing are exact mirrors of each other.
   vec2 px = turned(v * u_res - u_at);
   float size = u_from * pow(u_to / u_from, u_t);
-  float d = heart(px / size) * size, glow = size * .05;
-  d += (noise(px / (size * .42) + vec2(0., -u_time * .45)) - .5) * size * .07 * ease(u_t / .5);
+  float d = outside(px, size, u_t, u_time), glow = size * .05;
   // The edge is a glow like the hearts' own, and it is fully transparent at its smallest, which is still outside the heart.
   float light = ease(u_t / .16) * ease((1. - u_t) / .15), scene = ease(u_t / .16);
-  float hole = 1. / (1. + exp(clamp(d / glow * 4., -40., 40.)));
+  float hole = within(d, size);
   // The ring's light is one sharp peak, like a pointed bell curve: white at the very tip, violet down its long sides.
   float x = d / glow, peak = exp(.05 - sqrt(x * x * .8 + .0025)), tip = pow(peak, 22.);
   vec3 ring = 1. - exp(-(vec3(.62, .2, 1.5) * peak * peak + vec3(.3, .1, .75) * peak + 3.2 * tip));
   o = vec4(ring * light, hole * scene);
 }`;
 
-// The clock (its face is in clock.js). It is drawn in clockwise from the top as u_on goes from 0 to 1. The hands and gears
+// The clock (its face is in clock.js). The burning ring uncovers it on its way out and covers it on its
+// way back: u_ring is the ring's size in pixels, how far it has come and the time it wavers by. The hands and gears
 // go by the fire's own time: they stand still with it, and run backwards when it does (u_back, which also warms the light).
-export const CLOCK = `${HEAD.replace('in vec2 v;', 'in vec2 v; in vec2 q;')}${NOISE}
-uniform sampler2D u_face; uniform float u_on, u_time, u_back; uniform vec3 u_rest;
+export const CLOCK = `${HEAD.replace('in vec2 v;', 'in vec2 v; in vec2 q;')}${NOISE}${SOFT}
+${EDGE}
+uniform sampler2D u_face; uniform float u_time, u_back; uniform vec3 u_rest, u_ring; uniform vec2 u_res, u_at;
 const float TAU = 6.2831853;
 float face(vec2 p, float turn, int part, float blur) { float c = cos(turn), s = sin(turn); p = vec2(p.x * c - p.y * s, p.x * s + p.y * c); return textureLod(u_face, vec2(p.x, -p.y) * .5 + .5, blur)[part]; }
 float hand(vec2 p, float turn, float from, float to, float wide) {
@@ -394,14 +401,12 @@ float hand(vec2 p, float turn, float from, float to, float wide) {
   return k < 0. || k > 1. ? 0. : sm(.006, -.002, side - wide * (1. - k) * sm(0., .12, k));
 }
 void main() {
-  vec2 p = q * 2. - 1.; float r = length(p); if (r > 1. || u_on <= 0.) discard;
-  float round = atan(p.x, p.y) / TAU; round += step(round, 0.);
-  float drawn = sm(0., .12, u_on * 1.12 - round), fine = max(log2(fwidth(q.x) * 1024.), 0.);
-  p /= mix(.82, 1., u_on);
+  vec2 p = q * 2. - 1.; float r = length(p); if (r > 1.) discard;
+  float shown = within(outside(turned(v * u_res - u_at), u_ring.x, u_ring.y, u_ring.z), u_ring.x) * ease(u_ring.y / .16), fine = max(log2(fwidth(q.x) * 1024.), 0.);
   float lines = 0., glow = 0., a = -u_time * .16, b = u_time * .24;
   lines = face(p, 0., 0, fine) * .95 + face(p, a, 1, fine) * .55 + face(p, b, 2, fine) * .6;
   glow = face(p, 0., 0, 4.5) + face(p, a, 1, 4.5) * .6 + face(p, b, 2, 4.5) * .6;
   float hands = hand(p, u_time * TAU / 10., .5, .92, .017) + hand(p, u_time * TAU / 120., .5, .76, .026);
   vec3 c = mix(u_rest, vec3(1., .55, .8), u_back * .8);
-  o = vec4((c * (lines * 1.5 + glow * 1.1) + vec3(1., .94, 1.) * hands * 1.2) * drawn, min((lines + hands) * drawn * .6, 1.) + sm(1., .8, r) * .3 * u_on);
+  o = vec4(c * (lines * 1.5 + glow * 1.1) + vec3(1., .94, 1.) * hands * 1.2, min((lines + hands) * .6, 1.) + sm(1., .8, r) * .3) * shown;
 }`;

@@ -570,7 +570,7 @@ export async function createScene({ calm }) {
       P.ember.set({ res, dpr, hole: bent, ink: colors.ink }); gl.drawArrays(gl.POINTS, 0, embers.length);
       gl.bindVertexArray(flat); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     }
-    if (frozen.k > 0) { const r = hearts[0].size * 1.9; quad(P.clock, { res, face: dial, box: [gx, gy, r, r], turn: 0, grow: 0, on: step(frozen.k), time, back: step(frozen.flow), rest: colors.rest }); }
+    if (frozen.k > 0) { const r = hearts[0].size * 1.9; P.clock.set({ ...ringing, at: [gx, H - gy], ring: [frozen.size, frozen.t, pageTime() % 600] }); quad(P.clock, { face: dial, box: [gx, gy, r, r], time, back: step(frozen.flow), rest: colors.rest }); }
     if (frozen.k > 0 && frozen.k < 1 && !calm.matches) {
       gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE); // the ring alone, over everything
       P.burn.set({ ...ringing, t: frozen.t, time: pageTime() % 600, at: [gx, H - gy], from: hearts[0].size * 1.1, to: Math.hypot(W, H) * 3.2 }); gl.drawArrays(gl.TRIANGLES, 0, 3);
