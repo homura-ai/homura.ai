@@ -306,7 +306,7 @@ vec3 fire(vec2 p) {
 void main() {
   vec3 c = vec3(0.); float halo = 0.;
   if (u_hole.w > 0.) {
-    vec2 away = (vec2(v.x * u_aspect, v.y) - u_hole.xy) / (u_hole.z + 1e-5); float r = length(away) + 1e-3, wide = fwidth(r);
+    vec2 away = (vec2(v.x * u_aspect, v.y) - u_hole.xy) / u_hole.z; float r = length(away) + 1e-3, wide = fwidth(r);
     // What is near the hole is seen in place, reddened: "from" is where the light seen here set out.
     float from = r; for (int i = 0; i < 5; i++) from = origin(r, behind(max(from, 0.)));
     c = redshift(tone(fire(away / r * from)), max(from, 1.)) * sm(1., 1.12, r);
