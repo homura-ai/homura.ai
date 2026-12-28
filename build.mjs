@@ -20,8 +20,6 @@ for (const f of ['app.js', 'fire.js', 'shaders.js', 'gl.js', 'motion.js', 'guide
 // becomes a finely sampled curve that is smooth in every derivative.
 const curves = {
   bump: (x) => (x >= 1 ? 0 : Math.exp(1 - 1 / (1 - x * x))), // full in the middle, nothing at the rim
-  bell: (x) => Math.exp(-(((x - 0.5) / 0.19) ** 2)), // a Gaussian across the whole width
-  half: (x) => Math.exp(-((x / 0.42) ** 2)), // a Gaussian from the middle outwards
 };
 const smooth = (css) => css
   .replace(/smooth\((\w+), #(\w\w)(\w\w)(\w\w), ([\d.]+)\)/g, (_, kind, r, g, b, alpha) => Array.from({ length: 41 }, (_, i) => `rgb(${[r, g, b].map((h) => parseInt(h, 16)).join(' ')} / ${(curves[kind](i / 40) * alpha).toFixed(4)}) ${i * 2.5}%`).join(', '))
