@@ -422,7 +422,7 @@ export async function createScene({ calm }) {
       const age = time - h.born;
       h.pop = h.main && (h.shared || frozen.k) ? 1 : step((age - 0.35 - h.d / 1100) / 0.8);
       // The small ones burn out by themselves, and need a moment before they can catch again.
-      const byHand = mouse.on && Math.hypot(h.x - mouse.x, h.y - mouse.y) < h.size * (h.main ? 0.4 : 0.5);
+      const byHand = mouse.on && Math.hypot(h.x + h.ox - mouse.x, h.y + h.oy - mouse.y) < h.size * (h.main ? 0.4 : 0.5);
       if (h.free) {
         h.fuel = byHand && h.lit ? Math.max(h.fuel, 3) : h.fuel - tick * h.rate;
         if (h.lit && h.fuel < 0) { h.lit = false; h.fade = 2.5; label(h); }
@@ -440,6 +440,7 @@ export async function createScene({ calm }) {
       settle(h, tick * (h.drag ? 1 : h.rate)); // time stopped or not, a heart can be moved by hand
       // Its button goes where it goes.
       if (Math.hypot(h.x + h.ox - h.atX - h.dx, h.y + h.oy - h.atY - h.dy) > 0.4) { h.dx = h.x + h.ox - h.atX; h.dy = h.y + h.oy - h.atY; h.el.style.translate = `${h.dx.toFixed(1)}px ${h.dy.toFixed(1)}px`; }
+      if (h.main) { const pose = `translate(-50%, -50%) rotate(${h.turn.toFixed(3)}rad) scale(${(1 + h.swell).toFixed(3)})`; if (pose !== h.pose) h.el.style.transform = h.pose = pose; } // its outline turns too
       h.kick = 1.5 * tap((time - h.tapped) / 0.8);
       h.beat = pulseAt(pageTime() - h.lost - h.d / 2600) + h.extra * (1 - step(age / 0.6));
       h.pulse = Math.max(0, h.pop) * (1 + h.swell);

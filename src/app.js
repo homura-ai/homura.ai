@@ -65,11 +65,11 @@ async function go(view, push = true) {
 }
 
 /* ---------- The home page's heart moves like the ones by the fire ---------- */
-const home = loose(), art = $('gate').firstElementChild;
+const home = loose(), art = $('gate').firstElementChild, felt = art.nextElementSibling; // drawn, and where it can be touched
 let frame = 0, then = 0;
 function sway(now) {
   settle(home, Math.min(1 / 30, (now - then) / 1000)); then = now;
-  art.style.transform = `translate(${home.ox}px, ${home.oy}px) rotate(${home.turn}rad) scale(${1 + home.swell})`;
+  art.style.transform = felt.style.transform = `translate(${home.ox}px, ${home.oy}px) rotate(${home.turn}rad) scale(${1 + home.swell})`;
   const still = !home.pushes.length && ['ox', 'oy', 'vx', 'vy', 'turn', 'turnV', 'swell', 'swellV'].every((k) => Math.abs(home[k]) < 0.0005);
   frame = still ? 0 : requestAnimationFrame(sway);
 }
@@ -88,7 +88,7 @@ document.addEventListener('visibilitychange', () => release(home));
 $('gate').addEventListener('contextmenu', (e) => { if (e.pointerType !== 'mouse') e.preventDefault(); }); // a long press holds the heart
 $('gate').addEventListener('pointerdown', (e) => { if (calm.matches || home.held) return; $('gate').setPointerCapture(e.pointerId); grab(home, e, { x: home.ox, y: home.oy }); const b = $('gate').getBoundingClientRect(); draw(home, b.x + b.width / 2 - e.clientX, b.y + b.height / 2 - e.clientY, b.width); wake(); });
 
-calm.addEventListener('change', () => { Object.assign(home, loose()); art.style.transform = ''; });
+calm.addEventListener('change', () => { Object.assign(home, loose()); art.style.transform = felt.style.transform = ''; });
 
 const plain = (e) => !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button);
 $('gate').addEventListener('click', (e) => { if (e.detail && !calm.matches && home.dragged) return e.preventDefault(); if (plain(e) && !stuck) { e.preventDefault(); go('enter'); } });
