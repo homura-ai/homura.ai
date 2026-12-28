@@ -1,6 +1,6 @@
-import { fill } from './heart.js?v=706305f2d3';
-import { castLight } from './light.js?v=706305f2d3';
-import { brush, drag, draw, grab, inherit, loose, release, settle } from './motion.js?v=706305f2d3';
+import { fill } from './heart.js?v=c7db78aa1b';
+import { castLight } from './light.js?v=c7db78aa1b';
+import { brush, drag, draw, grab, inherit, loose, release, settle } from './motion.js?v=c7db78aa1b';
 
 const $ = (id) => document.getElementById(id);
 const body = document.body, toast = $('toast');
@@ -16,7 +16,7 @@ try {
 
 // If the fire can't be loaded, the links between the pages go back to being plain links, which load everything afresh.
 let stuck = false;
-const load = () => (loading ??= import('./fire.js?v=706305f2d3').then((m) => m.createScene({ calm })).then((s) => (scene = s)).catch((e) => { stuck = true; throw e; }));
+const load = () => (loading ??= import('./fire.js?v=c7db78aa1b').then((m) => m.createScene({ calm })).then((s) => (scene = s)).catch((e) => { stuck = true; throw e; }));
 
 // The page's title and description, for the address bar, bookmarks and sharing.
 function describe(view) {

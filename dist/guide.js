@@ -9,10 +9,10 @@ export function guide(touch, calm) {
     calm ? [`${click} a heart to set it off.`, 'It bursts into flame.'] : [`${click} a heart to pull the others in.`, 'It bursts into flame and draws the others in, the far ones hardest. Then they drift apart again.'],
     !calm && ['Hold a small heart and see what it does.', 'It flares up and takes off, and the rest chase it, round and round the middle, until you let go.'],
     !calm && ['Hold the middle heart and see what happens.', `Time stops. Everything stands still, flames and all, but you can still move the hearts by hand. ${click} the middle heart and time runs on.`],
+    !calm && ['Hold it again and see what happens.', 'With time stopped, it runs backwards, faster and faster, as far as the moment you came. Let go to stop there. What you undo stays undone.'],
     !calm && ['Hold the dark and see what opens.', 'A black hole. It bends the light around it and draws in the air, the flames and the hearts. The air heats up until it glows. Whatever falls towards its edge slows down, reddens and goes dark. Let go and it all bursts out again.'],
   ];
   const extra = [
-    !calm && ['Hold the middle heart twice and see what happens.', 'With time stopped, it runs backwards, faster and faster, as far as the moment you came. Let go to stop there. What you undo stays undone.'],
     !calm && [`${click} the dark to pull the hearts there.`, 'Every heart falls towards that spot, then drifts back.'],
     !calm && ['Drag a small heart and let it go.', 'You hold it at the very point you grab, and the rest swings along behind. Let go while moving and it flies on, still turning.'],
     !touch && ['Sweep through the fire.', 'The flames are swept along with you.'],
