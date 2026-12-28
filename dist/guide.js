@@ -7,13 +7,13 @@ export const tips = (touch) => {
     fire: `${click} the fire to feed it.`,
     heart: `${click} a heart and the rest fall in.`,
     fly: 'Hold a small heart and watch it fly.',
-    stop: 'Hold the middle heart to stop time.',
+    stop: 'Hold the middle heart and see what happens.',
     dark: `${click} the dark to pull them there.`,
     hole: 'Hold the dark and see what opens.',
     sweep: touch ? null : 'Sweep through the fire.',
   };
 };
-export const BACK = 'Hold it again to turn back time.';
+export const BACK = 'Hold it again and see what happens.';
 
 // The guide: everything there is to do by the fire, in words that fit a mouse or a finger. Each line unfolds to say more.
 // With reduced motion (calm) hearts keep still, so it leaves out what would move them.
