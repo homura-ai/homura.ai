@@ -31,7 +31,7 @@ export function guide(touch, calm) {
       !calm && [`${touch ? 'Swipe' : 'Push'} the hearts around.`, 'They float free and spread themselves out again. Only the one in the middle is tied.'],
       !calm && [tip.spin, 'Flick again and it spins faster, with no limit. Left alone, it sways upright.'],
       !calm && [tip.drag, 'It comes with you. Let go while moving and it flies on.'],
-      !calm && [tip.fly, 'It takes off and the rest chase it, round and round the middle, until you let go.'],
+      !calm && [tip.fly, 'It flares up and takes off, and the rest chase it, round and round the middle, until you let go.'],
     ],
     ...(!calm && { 'Time and the dark': [
       [tip.stop, `Everything else stands still, flames and all, but you can still move the hearts by hand. ${click} the middle heart and time runs on.`],

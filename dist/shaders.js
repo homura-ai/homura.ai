@@ -334,7 +334,7 @@ void main() {
 export const HEART_ROOM = 2; // the quad is this much wider than the heart, to hold the fade
 export const HEART_FS = `${HEAD.replace('in vec2 v;', 'in vec2 v; in vec2 q;')}${NOISE}${TONE}${SOFT}${LENS}
 uniform vec2 u_res; uniform vec4 u_box; uniform float u_turn;
-uniform sampler2D u_shape, u_aura; uniform vec3 u_dye[7], u_next[7]; uniform int u_n, u_m; uniform float u_turned, u_many; uniform float u_glyph, u_lit, u_beat, u_solid, u_gradual, u_clear, u_fade; uniform vec3 u_vio[4], u_rest;
+uniform sampler2D u_shape, u_aura; uniform vec3 u_dye[7], u_next[7]; uniform int u_n, u_m; uniform float u_turned, u_many; uniform float u_glyph, u_lit, u_beat, u_solid, u_gradual, u_clear, u_fade, u_star, u_dim; uniform vec3 u_vio[4], u_rest;
 // The cursor's stripes. Gradual: every colour spreads softly over its neighbours. Striped: each keeps to its band.
 vec3 flag(vec3 dye[7], int n, float y) {
   float f = (y - .226) / mix(.6, .66, u_gradual); f = mix(clamp(f, 0., 1.), f, u_gradual); // every stripe lands where the heart is solid enough to show it
@@ -381,7 +381,11 @@ void main() {
   vec3 pale = mix(c, vec3(1., .985, 1.), .94);
   c = mix(c, pale, (1. - (1. - ink) * exp(-s.b * 1.1)) * melt * u_glyph);
   if (r > 0.) { a *= sm(1., 1.12, r) * mix(1., seen(r), behind(length(vec2(u_box.x, u_res.y - u_box.y) - u_hole.xy * u_res.y) / (u_hole.z * u_res.y + 1e-3)) / DEEP); c = redshift(c, r); }
-  o = vec4(c * a, a * (1. - u_clear)); // u_clear is how much of the fire behind shows through
+  // The one that leads a flight (u_star) glows white, with its own colour as a halo around it, and the rest are dimmer.
+  float far = length(q - .5), halo = u_star * (.55 * exp(-far * far * 9.) + .35 * exp(-far * far * 3.)) * sm(1.2, .5, far);
+  vec3 own = c; c = mix(c, vec3(1., .97, 1.), .85 * u_star * a);
+  a *= 1. - u_dim;
+  o = vec4(c * a + own * halo * (1. - a), a * (1. - u_clear)); // u_clear is how much of the fire behind shows through
 
 }`;
 export const EMBER_VS = `#version 300 es
