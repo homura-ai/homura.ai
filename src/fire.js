@@ -476,7 +476,8 @@ export async function createScene({ calm }) {
   const quad = (prog, values) => { prog.set(values); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
   const cursorSize = () => clamp(Math.min(W, H) * 0.068, 46, 62) * mouse.glow;
 
-  const holeAt = () => [hole.x / H, 1 - hole.y / H, (holeSize() * hole.now) / H, hole.now];
+  // Too small to see, it counts as closed: the shaders divide by its size.
+  const holeAt = () => hole.now < 0.002 ? [0, 0, 0, 0] : [hole.x / H, 1 - hole.y / H, (holeSize() * hole.now) / H, hole.now];
   function simulate(dt) {
     const res = [W, H], aspect = W / H, L = clamp(level), hand = cursorSize(), bent = holeAt(), haul = [hole.vx / H, -hole.vy / H];
     const { out } = hole, swell = out ? [out.x * aspect, 1 - out.y, 6 * out.now * tap((time - out.at) / 0.7), (2.5 * holeSize()) / H] : [0, 0, 0, 1];
