@@ -596,7 +596,7 @@ export async function createScene({ calm }) {
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     const s = cursorSize() * S.HEART_ROOM;
     if (s < 1) return;
-    quad(P.heart, { ...art, res, box: [mouse.x, mouse.y, s, s], solid: 1, gradual: colors.gradual[0], turn: clamp(mouse.vx * 0.0003, -0.5, 0.5), ...striped(flag), hole: [0, 0, 0, 0], grow: 0, fade: step(mouse.seen * 1.5) * (1 - hole.now), glyph: 0, lit: 0, beat: 0 });
+    quad(P.heart, { ...art, res, box: [mouse.x, mouse.y, s, s], solid: 1, gradual: colors.gradual[0], turn: clamp(mouse.vx * 0.0003, -0.5, 0.5), ...striped(flag), hole: [0, 0, 0, 0], grow: 0, fade: step(mouse.seen * 1.5) * (1 - hole.now * (1 - step(frozen.k))), glyph: 0, lit: 0, beat: 0 });
   }
 
   let slow = 0, lag = 0, fresh = 5, strikes = 0; // seconds spent drawing slowly; frames to ignore after a change

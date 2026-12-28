@@ -393,7 +393,7 @@ void main() {
 // go by the fire's own time: they stand still with it, and run backwards when it does (u_back, which also warms the light).
 export const CLOCK = `${HEAD.replace('in vec2 v;', 'in vec2 v; in vec2 q;')}${NOISE}${SOFT}
 ${EDGE}
-uniform sampler2D u_face; uniform float u_time, u_back; uniform vec3 u_rest, u_ring; uniform vec2 u_res, u_at;
+uniform sampler2D u_face; uniform float u_time, u_back; uniform vec3 u_rest, u_ring; uniform vec2 u_res, u_at; uniform vec4 u_box;
 const float TAU = 6.2831853;
 float face(vec2 p, float turn, int part, float blur) { float c = cos(turn), s = sin(turn); p = vec2(p.x * c - p.y * s, p.x * s + p.y * c); return textureLod(u_face, vec2(p.x, -p.y) * .5 + .5, blur)[part]; }
 float hand(vec2 p, float turn, float from, float to, float wide) {
@@ -401,8 +401,8 @@ float hand(vec2 p, float turn, float from, float to, float wide) {
   return k < 0. || k > 1. ? 0. : sm(.006, -.002, side - wide * (1. - k) * sm(0., .12, k));
 }
 void main() {
-  vec2 p = q * 2. - 1.; float r = length(p); if (r > 1.) discard;
-  float shown = within(outside(turned(v * u_res - u_at), u_ring.x, u_ring.y, u_ring.z), u_ring.x) * ease(u_ring.y / .16), fine = max(log2(fwidth(q.x) * 1024.), 0.);
+  vec2 px = v * u_res - u_at, p = px * 2. / u_box.z; float r = length(p); if (r > 1.) discard; // upright, however the heart and its ring are turned
+  float shown = within(outside(turned(px), u_ring.x, u_ring.y, u_ring.z), u_ring.x) * ease(u_ring.y / .16), fine = max(log2(length(vec2(dFdx(p.x), dFdy(p.x))) * 512.), 0.);
   float lines = 0., glow = 0., a = -u_time * .16, b = u_time * .24;
   lines = face(p, 0., 0, fine) * .95 + face(p, a, 1, fine) * .55 + face(p, b, 2, fine) * .6;
   glow = face(p, 0., 0, 4.5) + face(p, a, 1, 4.5) * .6 + face(p, b, 2, 4.5) * .6;
