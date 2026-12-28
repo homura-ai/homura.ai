@@ -34,11 +34,6 @@ body[data-view=home]:not([data-moving]) #enter, body[data-view=enter]:not([data-
 }
 #home h1 { align-self: end; font: 400 clamp(3rem, min(12vw, 17vh), 9.2rem)/1 Chancery, serif; color: #fff; letter-spacing: .01em; padding: .15em .05em; margin-bottom: clamp(4px, 6vh, 76px); text-shadow: var(--halo-big); }
 .whole { white-space: nowrap; }
-/* The font's digits are as low as small letters. Here they reach as high as the capitals; 1 and 0 stand on the line, 7 dips below it. */
-.one, .nil, .seven { position: relative; line-height: 0; }
-.one { font-size: 1.644em; top: -.009em; }
-.nil { font-size: 1.532em; top: -.022em; }
-.seven { font-size: 1.557em; }
 #home p { font-size: clamp(1.2rem, min(1.9vw, 3.2vh), 1.85rem); line-height: 1.35; color: #fff; max-width: 36em; align-self: start; margin-top: max(7vmin + 8px, min(8vh, 96px)); text-wrap: balance; text-shadow: var(--halo); }
 #gate { display: block; width: 30vmin; aspect-ratio: 1; position: relative; }
 /* The heart: its glyph over its color, both cut to its light. */
@@ -47,9 +42,17 @@ body[data-view=home]:not([data-moving]) #enter, body[data-view=enter]:not([data-
 /* The light it casts on the wall behind it (light.js), six hearts wide. It goes out on the way to the fire, and is there
    again from the start of the way back, under the closing ring. */
 #light { position: absolute; z-index: -1; inset: 0; overflow: clip; pointer-events: none; transition: opacity .6s linear(0.0000, 0.0000, 0.0000, 0.0000, 0.0001, 0.0011, 0.0041, 0.0110, 0.0230, 0.0409, 0.0650, 0.0947, 0.1296, 0.1686, 0.2110, 0.2560, 0.3029, 0.3512, 0.4003, 0.4500, 0.5000, 0.5500, 0.5997, 0.6488, 0.6971, 0.7440, 0.7890, 0.8314, 0.8704, 0.9053, 0.9350, 0.9591, 0.9770, 0.9890, 0.9959, 0.9989, 0.9999, 1.0000, 1.0000, 1.0000, 1.0000); }
-#light canvas { position: absolute; left: var(--x); top: var(--y); width: 180vmin; margin: -90vmin; transform: var(--pose, none); animation: beat .83333s linear infinite; }
+#light canvas { position: absolute; left: var(--x); top: var(--y); width: 180vmin; margin: -90vmin; transform: var(--pose, none); animation: beat .83333s linear infinite; opacity: 0; transition: opacity .5s linear(0.0000, 0.0000, 0.0000, 0.0000, 0.0001, 0.0011, 0.0041, 0.0110, 0.0230, 0.0409, 0.0650, 0.0947, 0.1296, 0.1686, 0.2110, 0.2560, 0.3029, 0.3512, 0.4003, 0.4500, 0.5000, 0.5500, 0.5997, 0.6488, 0.6971, 0.7440, 0.7890, 0.8314, 0.8704, 0.9053, 0.9350, 0.9591, 0.9770, 0.9890, 0.9959, 0.9989, 0.9999, 1.0000, 1.0000, 1.0000, 1.0000); }
+#light .on { opacity: 1; }
 [data-moving=enter] #light { opacity: 0; }
 #gate i, #gate b { transform: var(--pose, none); }
+/* Until the script drops the heart in, it waits above the screen, but not for long, in case the script never comes. */
+@keyframes wait { 0%, 99% { --pose: translateY(-150vh); } }
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  [data-fresh][data-view=home] #home { animation: none; } /* only the words fade in, so that the fall can be seen */
+  [data-fresh][data-view=home] :is(h1, p) { animation: arrive .9s linear(0.0000, 0.0000, 0.0000, 0.0000, 0.0001, 0.0011, 0.0041, 0.0110, 0.0230, 0.0409, 0.0650, 0.0947, 0.1296, 0.1686, 0.2110, 0.2560, 0.3029, 0.3512, 0.4003, 0.4500, 0.5000, 0.5500, 0.5997, 0.6488, 0.6971, 0.7440, 0.7890, 0.8314, 0.8704, 0.9053, 0.9350, 0.9591, 0.9770, 0.9890, 0.9959, 0.9989, 0.9999, 1.0000, 1.0000, 1.0000, 1.0000); }
+  [data-view=home] #home:not([style]) :is(#gate, #light) { animation: wait 4s; }
+}
 #gate { transition: filter .5s linear(0.0000, 0.0000, 0.0000, 0.0000, 0.0001, 0.0011, 0.0041, 0.0110, 0.0230, 0.0409, 0.0650, 0.0947, 0.1296, 0.1686, 0.2110, 0.2560, 0.3029, 0.3512, 0.4003, 0.4500, 0.5000, 0.5500, 0.5997, 0.6488, 0.6971, 0.7440, 0.7890, 0.8314, 0.8704, 0.9053, 0.9350, 0.9591, 0.9770, 0.9890, 0.9959, 0.9989, 0.9999, 1.0000, 1.0000, 1.0000, 1.0000); }
 #gate:hover { filter: brightness(1.12); }
 #gate, .heart { touch-action: none; } /* a finger can flick them too */

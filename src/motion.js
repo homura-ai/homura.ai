@@ -71,7 +71,7 @@ export function settle(h, dt, real = dt) {
     } else { h.vx += ((h.drag.x - h[x]) * 260 - h.vx * 32) * dt; h.vy += ((h.drag.y - h[y]) * 260 - h.vy * 32) * dt; h[x] += h.vx * dt; h[y] += h.vy * dt; }
   } else if (h.free) { const air = AIR + Math.hypot(h.vx, h.vy) / (h.size * 9); h.vx += (h.ax - h.vx * air) * dt; h.vy += (h.ay - h.vy * air) * dt; h.x += h.vx * dt; h.y += h.vy * dt; }
   else { h.vx += (-h.ox * 8 - h.vx * 5.7 + (h.ax ?? 0)) * dt; h.vy += (-h.oy * 8 - h.vy * 5.7 + (h.ay ?? 0)) * dt; h.ox += h.vx * dt; h.oy += h.vy * dt; }
-  const drag = 0.3 + 0.45 * (1 + Math.cos(h.turn)) * Math.exp(-((h.turnV / 0.9) ** 2)); // more when slow and nearly upright, so it comes to rest
+  const drag = 0.3 + (h.brake ?? 0) + 0.45 * (1 + Math.cos(h.turn)) * Math.exp(-((h.turnV / 0.9) ** 2)); // more when slow and nearly upright, so it comes to rest
   h.turnV += (-Math.sin(h.turn) * 1.1 - h.turnV * drag) * dt; h.turn += h.turnV * dt; h.turn -= TAU * Math.round(h.turn / TAU);
   if (h.hold) { h.hold(); h.hold = null; } // once it has turned
   h.swellV += (-h.swell * 30 - h.swellV * 11) * dt; h.swell += h.swellV * dt;

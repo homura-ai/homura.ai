@@ -24,6 +24,7 @@ To update, `git pull`.
 
 - `src/page.html`: the shell for both `/` and `/enter`
 - `src/app.js`: page changes, history, the hint
+- `src/forge.js`: does long calculations in the background
 - `src/light.js`: the light the start page's heart casts
 - `src/fire.js`: the `/enter` scene: fluid simulation, hearts, cursor, embers, page transition, color panel (`PALETTES` holds the palettes)
 - `src/clock.js`: the clock's face, drawn once into a texture

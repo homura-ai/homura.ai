@@ -18,6 +18,7 @@
 - The burning cursor is on both pages, for a mouse only; a finger touches hearts and fire without becoming a flame. On the home page the canvas draws nothing else and sleeps when the cursor is away (`rest` in `src/fire.js`). A browser that draws the page too slowly there, such as one without GPU drawing, gets the normal cursor back (`weak`), with one more try later.
 - Nothing on screen changes in one step: colors, swatches, panel, toast, resizing and the first page load all ease. Exceptions: focus outlines, native color pickers, losing WebGL, and returning to a tab.
 - Without WebGL 2, or if the fire can't start, the page keeps its hearts, says why, and hides the fire's controls (`chill` in `src/fire.js`).
+- When the site opens on the start page, its heart drops in from above the screen, spinning (`home.turnV` in `src/app.js`). With reduced motion it is simply there.
 - The start page is black, and only there the heart casts light on the wall behind it, which moves and turns with it. It is worked out like one bounce of ray tracing, once for each choice of colors (`src/light.js`; `POWER` is how bright, `AWAY` how far off the wall is).
 - On short screens the home page scrolls and the heart shrinks a little.
 - There is one hint. It points to the guide, 15 seconds after the fire was entered, until the guide has been opened (`arm` in `src/app.js`).
