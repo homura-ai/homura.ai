@@ -18,7 +18,7 @@ export function draw(h, dx, dy, size) {
   shove(h, -level((dx / size) * 2, 1) * pull, -level((dy / size) * 2, 1) * pull, -level((dx / size) * 2, 1) * 0.05, -0.95);
 }
 // How hard a heart is to turn, next to how hard it is to move.
-const inertia = (size) => 0.12 * size * size;
+const inertia = (size) => 0.05 * size * size;
 // Stroked by a pointer that is at (x, y) from the heart's middle and moved by (mx, my) in dt seconds. This is friction: the
 // pointer rubs over the surface where it touches it and pulls that very spot along, towards its own speed. Through the
 // middle that only pushes the heart, and off the middle it turns it too, more the further out. A spot that already moves
@@ -28,7 +28,7 @@ export function brush(h, mx, my, x, y, size, dt, edge = 0.65) {
   const near = step((edge - Math.hypot(x, y) / size) / 0.3);
   if (!near) return false;
   const slipX = mx / dt - h.vx + h.turnV * y, slipY = my / dt - h.vy - h.turnV * x, slip = slipX * slipX + slipY * slipY;
-  const ease = 1 + (x * x + y * y) / inertia(size), rub = (3 * near * slip) / (slip + 900 * 900), pull = (1 - Math.exp(-rub * ease * dt)) / ease;
+  const ease = 1 + (x * x + y * y) / inertia(size), rub = (5 * near * slip) / (slip + 500 * 500), pull = (1 - Math.exp(-rub * ease * dt)) / ease;
   h.vx += slipX * pull; h.vy += slipY * pull; h.turnV += ((x * slipY - y * slipX) * pull) / inertia(size);
   return true;
 }
