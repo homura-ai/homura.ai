@@ -2,8 +2,8 @@
 // facing it. Every point of the wall is lit by every part of the heart: the light from each part thins out with the square
 // of its distance and arrives, and leaves, at a slant (Lambert's law, one bounce). That is worked out once for each choice
 // of colors, on a coarse grid, since light on a wall has no detail finer than its distance to the heart.
-import { HEART } from './heart.js?v=0a27b0bff0';
-import { step } from './motion.js?v=0a27b0bff0';
+import { HEART } from './heart.js?v=3d2a1ed67a';
+import { step } from './motion.js?v=3d2a1ed67a';
 
 const REACH = 3, AWAY = 0.5, GRID = 128, PARTS = 20, SIZE = 640; // in heart sizes: how far the picture goes each way, and how far the wall is
 const POWER = 0.6; // how bright the wall is right behind an endless heart
