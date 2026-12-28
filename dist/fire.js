@@ -1,12 +1,12 @@
 // The fire: a fluid simulation. Heat rises, curls and cools, passing through the hearts, which it can light.
-import * as S from './shaders.js?v=1082bcafec';
-import { program, target as surface } from './gl.js?v=1082bcafec';
-import { clockFace } from './clock.js?v=1082bcafec';
-import { guide } from './guide.js?v=1082bcafec';
-import { fill } from './heart.js?v=1082bcafec';
-import { heartTextures } from './heartform.js?v=1082bcafec';
-import { createPast } from './past.js?v=1082bcafec';
-import { body, brush, clamp, drag, draw, fall, grab, inherit, learn, loose, release, repel, scatter, settle, shove, step } from './motion.js?v=1082bcafec';
+import * as S from './shaders.js?v=667f2bb26d';
+import { program, target as surface } from './gl.js?v=667f2bb26d';
+import { clockFace } from './clock.js?v=667f2bb26d';
+import { guide } from './guide.js?v=667f2bb26d';
+import { fill } from './heart.js?v=667f2bb26d';
+import { heartTextures } from './heartform.js?v=667f2bb26d';
+import { createPast } from './past.js?v=667f2bb26d';
+import { body, brush, clamp, drag, draw, fall, grab, inherit, learn, loose, release, repel, scatter, settle, shove, step } from './motion.js?v=667f2bb26d';
 
 // Each palette has two flames, from the cool edge to the hot core: the first and second fire use one each, and
 // the hearts burn with both. In Lesbian they are the two halves of the seven-stripe flag.
@@ -176,10 +176,11 @@ export async function createScene({ calm }) {
   let place = 'home', still = 0; // which page the canvas is drawing for, and how long the home page has had no cursor
   let passing = null; // the change between pages: { dir, t, box, done }
   // Where a heart is drawn. Between pages the great heart glides from the home page's heart to its place here.
+  const glideOf = (h) => { const k = passing && h.main ? 1 - passing.t : 0; return k ? [(passing.box.x - h.x) * k, (passing.box.y - h.y) * k] : [0, 0]; };
   function spotOf(h) {
     const bob = calm.matches || h.main ? 0 : Math.sin(time * 0.9 + h.seed * TAU) * h.size * 0.035 * (1 - step(h.steady));
-    const k = passing && h.main ? 1 - passing.t : 0;
-    return [h.x + h.ox + (k && (passing.box.x - h.x) * k), h.y + h.oy + bob + (k && (passing.box.y - h.y) * k)];
+    const [x, y] = glideOf(h);
+    return [h.x + h.ox + x, h.y + h.oy + bob + y];
   }
 
   function resize() {
@@ -455,6 +456,8 @@ export async function createScene({ calm }) {
       // rest, which dim.
       h.led = clamp(h.led + (flight?.lead === h ? real : -real) / 0.6); h.star = step(h.led); h.fire = 1 - (1 - step(h.burn)) * (1 - h.star);
       if (h.star && Math.random() < dt * 45 * h.star) ember(h.x + (Math.random() - 0.5) * h.size * 0.7, h.y + (Math.random() - 0.5) * h.size * 0.7, 2, h.vx * 0.15 + (Math.random() - 0.5) * 90, h.vy * 0.15 + (Math.random() - 0.5) * 90);
+      // Held while the pages change, it stays at the pointer although its own place glides.
+      if (h.main && h.grip) { const [x, y] = glideOf(h); h.grip.at ??= [h.grip.dx + x, h.grip.dy + y]; h.grip.dx = h.grip.at[0] - x; h.grip.dy = h.grip.at[1] - y; }
       settle(h, tick * (h.drag ? 1 : h.rate * h.lapse), Math.max(0.004, real)); h.steady = clamp(h.steady + (h.drag ? real : -real) / 0.3); // time stopped or not, a heart can be moved by hand
       // Its button goes where it goes.
       if (Math.hypot(h.x + h.ox - h.atX - h.dx, h.y + h.oy - h.atY - h.dy) > 0.4) { h.dx = h.x + h.ox - h.atX; h.dy = h.y + h.oy - h.atY; h.el.style.translate = `${h.dx.toFixed(1)}px ${h.dy.toFixed(1)}px`; }
@@ -677,7 +680,14 @@ export async function createScene({ calm }) {
   for (const t of ['pointermove', 'pointerdown', 'pointerup']) addEventListener(t, track, { passive: true });
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) addEventListener(t, (e) => letGo(e.pointerId));
   addEventListener('pointercancel', () => (mouse.on = false));
-  document.documentElement.addEventListener('pointerleave', () => (mouse.on = false));
+  document.documentElement.addEventListener('pointerleave', () => { mouse.on = false; if (hearts[0]?.held === 'between') release(hearts[0]); });
+  // While the pages change neither can be clicked, but the great heart, which both share, can still be taken hold of. It
+  // stays in the hand on the page that follows.
+  addEventListener('pointerdown', (e) => {
+    const h = hearts[0]; if (!passing || !h?.main || h.held || calm.matches) return;
+    const [x, y] = spotOf(h), dx = e.clientX - x, dy = e.clientY - y; if (Math.hypot(dx, dy) > h.size * 0.42) return;
+    grab(h, e, { x: h.ox, y: h.oy }, dx, dy, h.size); h.held = 'between'; h.dragged = true;
+  });
   feed.addEventListener('click', (e) => e.detail ? stoke(e.clientX, e.clientY) : stoke(W * mix(0.2, 0.8, Math.random()), H * 0.95));
   // Flames wander outside the feed button, and clicking them counts too.
   addEventListener('blur', () => letGo());

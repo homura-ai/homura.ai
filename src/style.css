@@ -20,6 +20,7 @@ body[data-view=home]:not([data-moving]) #enter, body[data-view=enter]:not([data-
 [data-fresh] #home, [data-fresh] #enter { animation: arrive .9s smooth-ease; }
 /* Between pages both show, and the fire's canvas carries the one heart they share. */
 [data-moving] main { pointer-events: none; }
+[data-moving] { touch-action: none; }
 [data-moving]:has(.burning) #gate { visibility: hidden; }
 [data-moving] #enter > .ui { opacity: 0; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

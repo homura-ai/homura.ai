@@ -20,6 +20,7 @@ body[data-view=home]:not([data-moving]) #enter, body[data-view=enter]:not([data-
 [data-fresh] #home, [data-fresh] #enter { animation: arrive .9s linear(0.0000, 0.0000, 0.0000, 0.0000, 0.0001, 0.0011, 0.0041, 0.0110, 0.0230, 0.0409, 0.0650, 0.0947, 0.1296, 0.1686, 0.2110, 0.2560, 0.3029, 0.3512, 0.4003, 0.4500, 0.5000, 0.5500, 0.5997, 0.6488, 0.6971, 0.7440, 0.7890, 0.8314, 0.8704, 0.9053, 0.9350, 0.9591, 0.9770, 0.9890, 0.9959, 0.9989, 0.9999, 1.0000, 1.0000, 1.0000, 1.0000); }
 /* Between pages both show, and the fire's canvas carries the one heart they share. */
 [data-moving] main { pointer-events: none; }
+[data-moving] { touch-action: none; }
 [data-moving]:has(.burning) #gate { visibility: hidden; }
 [data-moving] #enter > .ui { opacity: 0; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

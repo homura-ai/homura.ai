@@ -1,7 +1,7 @@
-import { BACK, tips } from './guide.js?v=1082bcafec';
-import { fill } from './heart.js?v=1082bcafec';
-import { castLight } from './light.js?v=1082bcafec';
-import { brush, drag, draw, grab, inherit, loose, listeners, release, settle, done } from './motion.js?v=1082bcafec';
+import { BACK, tips } from './guide.js?v=667f2bb26d';
+import { fill } from './heart.js?v=667f2bb26d';
+import { castLight } from './light.js?v=667f2bb26d';
+import { brush, drag, draw, grab, inherit, loose, listeners, release, settle, done } from './motion.js?v=667f2bb26d';
 
 const $ = (id) => document.getElementById(id);
 const body = document.body, toast = $('toast');
@@ -17,7 +17,7 @@ try {
 
 // If the fire can't be loaded, the links between the pages go back to being plain links, which load everything afresh.
 let stuck = false;
-const load = () => (loading ??= import('./fire.js?v=1082bcafec').then((m) => m.createScene({ calm })).then((s) => (scene = s)).catch((e) => { stuck = true; throw e; }));
+const load = () => (loading ??= import('./fire.js?v=667f2bb26d').then((m) => m.createScene({ calm })).then((s) => (scene = s)).catch((e) => { stuck = true; throw e; }));
 
 // The page's title and description, for the address bar, bookmarks and sharing.
 function describe(view) {
@@ -45,7 +45,9 @@ async function go(view, push = true) {
     sync();
     const box = $('gate').getBoundingClientRect();
     if (view === 'enter') { scene.start(box, home, parseFloat(getComputedStyle($('gate')).filter.slice(11)) || 1); await scene.pass(1, box); }
-    else { follow(box.x + box.width / 2, box.y + box.height / 2); await scene.pass(-1, box); inherit(home, scene.great); wake(); scene.rest(); }
+    else { follow(box.x + box.width / 2, box.y + box.height / 2); await scene.pass(-1, box); inherit(home, scene.great);
+      if (scene.great.held) for (const k of ['held', 'dragged', 'from', 'grip', 'drag']) home[k] = scene.great[k]; // still in the hand
+      wake(); scene.rest(); }
     body.dataset.view = view;
     delete body.dataset.fresh;
     describe(view);
@@ -91,7 +93,8 @@ function sway(now) {
 }
 const wake = () => { if (!frame && !calm.matches) { then = performance.now(); frame = requestAnimationFrame(sway); } };
 let stroked = 0;
-$('home').addEventListener('pointermove', (e) => {
+addEventListener('pointermove', (e) => {
+  if (body.dataset.view !== 'home' || body.dataset.moving) return;
   const since = Math.min(0.05, Math.max(0.004, (e.timeStamp - stroked) / 1000)), b = $('gate').getBoundingClientRect(); stroked = e.timeStamp;
   if (calm.matches) return;
   if (home.held && home.from.id === e.pointerId) { drag(home, e); wake(); }
