@@ -34,6 +34,11 @@ body[data-view=home]:not([data-moving]) #enter, body[data-view=enter]:not([data-
 }
 #home h1 { align-self: end; font: 400 clamp(3rem, min(12vw, 17vh), 9.2rem)/1 Chancery, serif; color: #fff; letter-spacing: .01em; padding: .15em .05em; margin-bottom: clamp(4px, 6vh, 76px); text-shadow: var(--halo-big); }
 .whole { white-space: nowrap; }
+/* The font's digits are as low as small letters. Here they reach as high as the capitals; 1 and 0 stand on the line, 7 dips below it. */
+.one, .nil, .seven { position: relative; line-height: 0; }
+.one { font-size: 1.644em; top: -.009em; }
+.nil { font-size: 1.532em; top: -.022em; }
+.seven { font-size: 1.557em; }
 #home p { font-size: clamp(1.2rem, min(1.9vw, 3.2vh), 1.85rem); line-height: 1.35; color: #fff; max-width: 36em; align-self: start; margin-top: max(7vmin + 8px, min(8vh, 96px)); text-wrap: balance; text-shadow: var(--halo); }
 #gate { display: block; width: 30vmin; aspect-ratio: 1; position: relative; }
 /* The heart: its glyph over its color, both cut to its light. */
@@ -79,7 +84,7 @@ body[data-view=home]:not([data-moving]) #enter, body[data-view=enter]:not([data-
 .sheet { right: 6px; transform-origin: 90% 0; }
 #guide { display: block; outline: none; }
 #guide h2 { font: inherit; font-size: 1.45rem; color: #fff; }
-#guide h2 ~ h2 { margin-top: 16px; }
+#guide button ~ h2 { margin-top: 16px; }
 #guide button { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; padding: 7px 0; font: inherit; font-size: 1.2rem; line-height: 1.2; text-align: left; color: #fff; background: none; border: 0; cursor: pointer; text-shadow: var(--halo); transition: text-shadow .3s smooth-ease; }
 #guide button:hover { text-shadow: var(--lit); }
 #guide button:focus-visible { outline-offset: 0; }
@@ -132,11 +137,13 @@ body[data-view=home]:not([data-moving]) #enter, body[data-view=enter]:not([data-
 .modes input:checked + span { filter: drop-shadow(0 0 9px #c79bff); }
 
 /* Toast: only glowing letters */
-#toast { position: fixed; z-index: 6; left: 50%; top: 18px; max-width: 100vw; width: max-content; padding: 14px 20px; color: #fff; font-size: 1.6rem; text-align: center; pointer-events: none; opacity: 0; visibility: hidden; transform: translate(-50%, var(--from, -30px)); transition: transform .8s smooth-ease, opacity .8s smooth-ease, visibility 0s .8s; text-shadow: 0 0 7px #e3c4ff, 0 0 18px #b56bff, 0 0 36px #8b2bff, 0 0 60px #6a12e0; }
+#toast { position: fixed; z-index: 6; left: 50%; top: 18px; max-width: 100vw; width: max-content; padding: 14px 20px; text-wrap: balance; color: #fff; font-size: 1.6rem; text-align: center; pointer-events: none; opacity: 0; visibility: hidden; transform: translate(-50%, var(--from, -30px)); transition: transform .8s smooth-ease, opacity .8s smooth-ease, visibility 0s .8s; text-shadow: 0 0 7px #e3c4ff, 0 0 18px #b56bff, 0 0 36px #8b2bff, 0 0 60px #6a12e0; }
 #toast.on { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition-delay: 0s; }
 body[data-view=home] #toast { top: auto; bottom: max(14px, 3vh, env(safe-area-inset-bottom)); --from: 30px; } /* below the words there */
-@media (max-height: 620px), (max-width: 480px) and (max-height: 720px) { #home { padding: 8px 24px 56px; } #home h1 { padding-block: 0; margin-bottom: 2vh; } #home p { margin-top: calc(7vmin + 4px); } } /* leaves room for it on short screens */
-@media (max-width: 480px) { #home h1 { font-size: clamp(2.2rem, 12vw, 3rem); } #home p { font-size: clamp(1.05rem, 5vw, 1.2rem); } body[data-view=home] #toast { font-size: clamp(1.25rem, 6vw, 1.6rem); } }
+@media (max-height: 620px), (max-width: 480px) and (max-height: 720px) { #home { padding: 8px 24px 12px; } #home h1 { padding-block: 0; margin-bottom: 2vh; } #home p { margin-top: calc(7vmin + 4px); } }
+@media (max-width: 480px), (max-height: 620px) { #home { grid-template-rows: auto; align-content: safe center; } } /* the words balance, rather than the heart being in the middle */
+@media (max-width: 480px) { #home h1 { font-size: clamp(2.2rem, 12vw, 3rem); } #home p { font-size: clamp(1.05rem, 5vw, 1.2rem); } }
 @media (max-height: 420px) { #home h1 { font-size: 13vh; } #home p { font-size: 1.05rem; line-height: 1.25; max-width: 46em; } #gate { width: 26vmin; } }
-@media (max-width: 600px) { #toast { top: 72px; } #enter nav { right: 6px; } #ways { left: 6px; } #back, #code, #ask, #dye { padding: 10px 7px; font-size: clamp(1rem, 5.1vw, 1.3rem); white-space: nowrap; } }
+@media (max-width: 1640px) { #toast { top: 58px; } } /* under the buttons, unless there is room between them */
+@media (max-width: 600px) { #toast { top: 60px; font-size: 1.35rem; } #enter nav { right: 6px; } #ways { left: 6px; } #back, #code, #ask, #dye { padding: 10px 7px; font-size: clamp(1rem, 5.1vw, 1.3rem); white-space: nowrap; } }
 @media (prefers-reduced-motion: reduce) { #gate i, #light canvas, .nogl .heart::before { animation: none; } #toast, .sheet { transform: none; } #toast, #toast.on { transform: translate(-50%, 0); } }

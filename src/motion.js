@@ -5,12 +5,8 @@ const level = (x, most) => most * Math.tanh(x / most); // follows x at first, th
 // Rises from 0 to 1 with every derivative continuous, including where it starts and stops.
 export const step = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : 1 / (1 + Math.exp(1 / x - 1 / (1 - x))));
 
-// What the visitor has already made a heart do ('spin', 'fly'), so that hints about it can stop.
-export const done = new Set(), listeners = [];
-export const learn = (trick) => { if (!done.has(trick)) { done.add(trick); for (const f of listeners) f(); } };
-
 // A heart on springs. Pushes act over a seventh of a second instead of all at once, so nothing starts with a jerk.
-export const loose = () => ({ ox: 0, oy: 0, vx: 0, vy: 0, turn: 0, turnV: 0, wound: 0, swell: 0, swellV: 0, pushes: [] });
+export const loose = () => ({ ox: 0, oy: 0, vx: 0, vy: 0, turn: 0, turnV: 0, swell: 0, swellV: 0, pushes: [] });
 export const shove = (h, x, y, turn = 0, swell = 0) => h.pushes.push({ x, y, turn, swell, t: 0 });
 // Drawn in by a click: (dx, dy) is from the pointer to the heart's middle. It dips inwards and leans to the pointer.
 export function draw(h, dx, dy, size) {
@@ -27,9 +23,10 @@ const inertia = (size) => 0.05 * size * size;
 export function brush(h, mx, my, x, y, size, dt, edge = 0.65) {
   const near = step((edge - Math.hypot(x, y) / size) / 0.3);
   if (!near) return false;
+  const mass = inertia(size) * 0.47; // easier to turn by a stroke than in the hand
   const slipX = mx / dt - h.vx + h.turnV * y, slipY = my / dt - h.vy - h.turnV * x, slip = slipX * slipX + slipY * slipY;
-  const ease = 1 + (x * x + y * y) / inertia(size), rub = near * (1.5 + (3.5 * slip) / (slip + 500 * 500)), pull = (1 - Math.exp(-rub * ease * dt)) / ease;
-  h.vx += slipX * pull; h.vy += slipY * pull; h.turnV += ((x * slipY - y * slipX) * pull) / inertia(size);
+  const ease = 1 + (x * x + y * y) / mass, rub = near * (1.5 + (3.5 * slip) / (slip + 500 * 500)), pull = (1 - Math.exp(-rub * ease * dt)) / ease;
+  h.vx += slipX * pull; h.vy += slipY * pull; h.turnV += ((x * slipY - y * slipX) * pull) / mass;
   return true;
 }
 // Soft springs with just enough damping never to swing past the middle (damping = 2 * sqrt(stiffness)). Turning is
@@ -43,7 +40,7 @@ export function grab(h, e, at, dx, dy, size) {
 }
 export function drag(h, e) {
   const x = e.clientX - h.from.x, y = e.clientY - h.from.y;
-  h.dragged ||= Math.hypot(x, y) > 6; if (h.dragged) learn('drag');
+  h.dragged ||= Math.hypot(x, y) > 6;
   if (h.dragged) h.drag = { x: h.from.atX + x, y: h.from.atY + y };
 }
 export const release = (h) => { h.held = false; h.drag = null; }; // it keeps its speed, so it can be thrown
@@ -77,7 +74,6 @@ export function settle(h, dt, real = dt) {
   const drag = 0.3 + 0.45 * (1 + Math.cos(h.turn)) * Math.exp(-((h.turnV / 0.9) ** 2)); // more when slow and nearly upright, so it comes to rest
   h.turnV += (-Math.sin(h.turn) * 1.1 - h.turnV * drag) * dt; h.turn += h.turnV * dt; h.turn -= TAU * Math.round(h.turn / TAU);
   if (h.hold) { h.hold(); h.hold = null; } // once it has turned
-  h.wound += h.turnV * dt; if (Math.abs(h.wound) >= TAU) { h.wound = 0; learn('spin'); }
   h.swellV += (-h.swell * 30 - h.swellV * 11) * dt; h.swell += h.swellV * dt;
 }
 // Words have a body too, as wide as the text and of negative mass: a row of points that push hearts away until there is
@@ -125,17 +121,18 @@ export function fall(hearts, wells, radius) {
     h.ax += x * f; h.ay += y * f;
   }
 }
-// Drops the free hearts at random and lets them push each other until they stand still.
-export function scatter(free, tied, reach, core, gap, pip, box, words) {
+// Drops the free hearts at random, each drifting its own way, and only lets those that landed on each other come apart: they
+// find their places before the visitor's eyes. If they should keep `still` they have found them already.
+export function scatter(still, free, tied, reach, core, gap, pip, box, words) {
   const [left, top, right, bottom] = box, dt = 1 / 20;
   for (const h of free) for (let i = 0; i < 40; i++) { h.x = left + (right - left) * Math.random(); h.y = top + (bottom - top) * Math.random(); if (Math.hypot(h.x - tied.x, h.y - tied.y) > reach * 0.6) break; }
-  for (let i = 0; i < 900; i++) {
+  for (let i = 0; i < (still ? 900 : 12); i++) {
     repel(free, tied, reach, core, gap, pip, box, words);
     let fastest = 0;
     for (const h of free) { h.vx += (h.ax - h.vx * 2.6) * dt; h.vy += (h.ay - h.vy * 2.6) * dt; h.x += h.vx * dt; h.y += h.vy * dt; fastest = Math.max(fastest, h.vx * h.vx + h.vy * h.vy); }
     if (i > 60 && fastest < 6) break;
   }
-  for (const h of free) h.vx = h.vy = 0;
+  for (const h of free) { const a = Math.random() * TAU, v = still ? 0 : gap * (0.4 + 1.1 * Math.random()); h.vx = Math.cos(a) * v; h.vy = Math.sin(a) * v; }
 }
 // Lets one drawing of a heart carry on the movement of another.
 export const inherit = (to, from) => { for (const k in loose()) to[k] = k === 'pushes' ? from[k].map((p) => ({ ...p })) : from[k]; };

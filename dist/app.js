@@ -1,7 +1,6 @@
-import { BACK, tips } from './guide.js?v=6f43440287';
-import { fill } from './heart.js?v=6f43440287';
-import { castLight } from './light.js?v=6f43440287';
-import { brush, drag, draw, grab, inherit, loose, listeners, release, settle, done } from './motion.js?v=6f43440287';
+import { fill } from './heart.js?v=706305f2d3';
+import { castLight } from './light.js?v=706305f2d3';
+import { brush, drag, draw, grab, inherit, loose, release, settle } from './motion.js?v=706305f2d3';
 
 const $ = (id) => document.getElementById(id);
 const body = document.body, toast = $('toast');
@@ -17,7 +16,7 @@ try {
 
 // If the fire can't be loaded, the links between the pages go back to being plain links, which load everything afresh.
 let stuck = false;
-const load = () => (loading ??= import('./fire.js?v=6f43440287').then((m) => m.createScene({ calm })).then((s) => (scene = s)).catch((e) => { stuck = true; throw e; }));
+const load = () => (loading ??= import('./fire.js?v=706305f2d3').then((m) => m.createScene({ calm })).then((s) => (scene = s)).catch((e) => { stuck = true; throw e; }));
 
 // The page's title and description, for the address bar, bookmarks and sharing.
 function describe(view) {
@@ -113,49 +112,20 @@ $('gate').addEventListener('click', (e) => { if (e.detail && !calm.matches && ho
 $('back').addEventListener('click', (e) => { if (plain(e) && !stuck) { e.preventDefault(); go('home'); } });
 addEventListener('popstate', () => stuck ? location.reload() : go(location.pathname.startsWith('/enter') ? 'enter' : 'home', false));
 
-/* ---------- Toast after 15 seconds without a click, or 5 on the home page ---------- */
+/* ---------- The hint ---------- */
+// There is one: it points to the guide, 15 seconds after the fire was entered, until the guide has been opened.
 const COLD = 'The fire won’t light. Check your connection and try again.';
-let idle;
-const say = (text) => { toast.textContent = text; toast.classList.add('on'); };
-let trickShown = 0; // when one of them last came by itself
+let idle, shown = 0, guided = false;
+const say = (text) => { toast.textContent = text; toast.classList.add('on'); shown = performance.now(); };
 function hush() { clearTimeout(idle); toast.classList.remove('on'); }
-const verb = () => (matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click');
-// tips() in guide.js has one hint for everything there is to do. Those in HOME go for the first page's heart too, and those
-// in CALM for visitors who asked for less motion. learn() in motion.js is told when each has been done.
-const TRICKS = () => tips(verb() === 'Tap');
-const HOME = ['spin', 'drag'], CALM = ['fire'];
-function hints() {
-  const home = body.dataset.view === 'home';
-  if (!home && (!scene || scene.cold)) return [];
-  if (!home && scene.stopped) return [`Time stands still. ${verb()} the middle heart.`, ...(done.has('back') ? [] : [BACK])];
-  const first = home ? `The heart is waiting. ${verb()} it.` : scene.heartLit ? `The fire is hungry. ${verb()} it.` : `The heart is still cold. ${verb()} it.`;
-  return [first, ...tricks()];
-}
-// Hints about what hasn't been tried yet.
-const tricks = () => scene?.stopped ? [] : Object.entries(TRICKS()).filter(([t]) => !done.has(t) && (body.dataset.view === 'enter' || HOME.includes(t)) && (!calm.matches || CALM.includes(t))).map(([, hint]) => hint).filter(Boolean);
-// The home page's first comes sooner. Each hint gets fifteen seconds, then fades into the next. hush() stops the timer, and with it the whole round.
-const wait = (ms) => new Promise((done) => (idle = setTimeout(done, ms)));
-async function arm() {
+function arm() {
   clearTimeout(idle);
-  for (let n = 0; ; n++) {
-    await wait(n || body.dataset.view !== 'home' ? 15000 : 5000);
-    const all = hints(), text = all[n % all.length];
-    if (busy || !text) return;
-    if (toast.classList.contains('on') && toast.textContent !== text) { toast.classList.remove('on'); await wait(850); }
-    const still = hints(); say(still[n % still.length] ?? text); // what was tried during the fade needs no hint
-  }
+  if (body.dataset.view === 'enter' && !guided) idle = setTimeout(() => { if (scene && !scene.cold) say('There is much to do here. You may consult the guide, or discover things on your own.'); }, 15000);
 }
-const isTrick = () => Object.values(TRICKS()).includes(toast.textContent);
-listeners.push(() => { if (toast.classList.contains('on') && isTrick() && !tricks().includes(toast.textContent)) { hush(); arm(); } });
-// These also come every 25 seconds, in turn, even to someone who never stops clicking, and clicks leave them up long
-// enough to read.
-let turn = 0;
-setInterval(() => {
-  const left = tricks();
-  if (!left.length || busy || document.hidden || toast.classList.contains('on') || !hints().length) return;
-  say(left[turn++ % left.length]); trickShown = performance.now();
-}, 25000);
-for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { if (!isTrick() || performance.now() - trickShown > 5000) hush(); arm(); });
+for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => {
+  if (!busy && toast.classList.contains('on') && performance.now() - shown > 5000) hush(); // long enough to read
+});
+$('ask').addEventListener('click', () => { guided = true; hush(); });
 
 if (body.dataset.view === 'enter') load().then((s) => s.start()).catch((e) => { console.error(e); say(COLD); });
 else (window.requestIdleCallback ?? setTimeout)(() => load().then((s) => { if (!busy && body.dataset.view === 'home') { s.rest(); shine(); } }).catch(() => {}));
