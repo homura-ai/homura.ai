@@ -42,7 +42,7 @@ const PALETTES = {
     flag: ['#7a18d8', '#b64dff', '#e88cff', '#f79cff', '#ffe8ff'] },
 };
 const FIRES = { one: 'First', two: 'Second', hearts: 'Hearts' };
-const SMALL = 30, WIND = 0.3, BLAST = 0.65, PERIOD = 60 / 72, START = 0.1, TOP = 0.86, TAU = Math.PI * 2;
+const SMALL = 30, WIND = 0.03, BLAST = 0.65, PERIOD = 60 / 72, START = 0.1, TOP = 0.86, TAU = Math.PI * 2;
 const mix = (a, b, t) => a + (b - a) * t;
 // The page transition's clock. It leaves (or reaches) the heart with zero speed, acceleration and every higher
 // derivative; its other end is off screen.
@@ -152,7 +152,7 @@ export async function createScene({ calm }) {
     const fit = (n) => { const k = Math.min(n / H, (n * 1.9) / W); return [Math.max(8, Math.round(W * k)), Math.max(8, Math.round(H * k))]; };
     const [vw, vh] = fit(Math.round(256 * Math.sqrt(quality))), [hw, hh] = fit(Math.round(800 * quality)), two = (w, h) => [surface(gl, w, h), surface(gl, w, h)];
     const half = (k) => [Math.max(4, hw >> k), Math.max(4, hh >> k)];
-    T = { vel: two(vw, vh), p: two(vw, vh), div: surface(gl, vw, vh), heat: two(hw, hh), fwd: surface(gl, hw, hh), back: surface(gl, hw, hh), emit: surface(gl, ...half(1)), glow: surface(gl, hw, hh), probe: surface(gl, S.PROBES, 1, gl.RGBA8), blur: [1, 2, 3, 4, 5, 6].map((k) => surface(gl, ...half(k))) };
+    T = { vel: two(vw, vh), p: two(vw, vh), div: surface(gl, vw, vh), heat: two(hw, hh), fwd: surface(gl, hw, hh), back: surface(gl, hw, hh), emit: two(...half(1)), glow: surface(gl, hw, hh), probe: surface(gl, S.PROBES, 1, gl.RGBA8), blur: [1, 2, 3, 4, 5, 6].map((k) => surface(gl, ...half(k))) };
     if (!old) return;
     // The fire carries on in its new size.
     for (const k of ['vel', 'heat']) {
@@ -223,7 +223,7 @@ export async function createScene({ calm }) {
       pen.append(el); hearts.push(h); label(h);
     }
     const fresh = !old.size;
-    field = { W, H, gap, reach: Math.max(gap * 1.6, big * 0.5 + gap * 0.7), core: (big + pip) * 0.46, box: [0, W > 600 ? 0 : Math.min(112, H * 0.2), W, H], words: [...room.querySelectorAll('#back, nav button')].map((el) => { const r = el.getBoundingClientRect(); return body(r.x + r.width / 2, r.y + r.height / 2, r.width / 2 - 12, r.height / 2 - 10, pip * 0.5 + 62); }), pip };
+    field = { W, H, gap, reach: Math.max(gap * 1.6, big * 0.5 + gap * 0.7), core: (big + pip) * 0.46, box: [0, W > 600 ? 0 : Math.min(112, H * 0.2), W, H], words: [...room.querySelectorAll('#ways a, nav button')].map((el) => { const r = el.getBoundingClientRect(); return body(r.x + r.width / 2, r.y + r.height / 2, r.width / 2 - 12, r.height / 2 - 10, pip * 0.5 + 62); }), pip };
     if (fresh) scatter(...free()); // done before they are seen
     for (const h of hearts) h.d = Math.hypot(h.x - W / 2, h.y - H / 2);
     kin = [...hearts];
@@ -478,12 +478,12 @@ export async function createScene({ calm }) {
 
   // Too small to see, it counts as closed: the shaders divide by its size.
   const holeAt = () => hole.now < 0.002 ? [0, 0, 0, 0] : [hole.x / H, 1 - hole.y / H, (holeSize() * hole.now) / H, hole.now];
-  function simulate(dt) {
+  function simulate(dt, time) {
     const res = [W, H], aspect = W / H, L = clamp(level), hand = cursorSize(), bent = holeAt(), haul = [hole.vx / H, -hole.vy / H];
     const { out } = hole, swell = out ? [out.x * aspect, 1 - out.y, 6 * out.now * tap((time - out.at) / 0.7), (2.5 * holeSize()) / H] : [0, 0, 0, 1];
     gl.bindVertexArray(flat); gl.disable(gl.BLEND);
     // Where the heat comes from.
-    run(P.bed, T.emit, { mood, time, aspect, gradual: colors.gradual[0], level: L, power: clamp(level / 0.06) });
+    T.emit.reverse(); run(P.bed, T.emit[0], { mood, time, aspect, gradual: colors.gradual[0], level: L, power: clamp(level / 0.06) });
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
     // Lit hearts burn across their whole width, and nothing holds the flames in.
     for (const h of hearts) if (h.fire > 0.01) {
@@ -504,7 +504,7 @@ export async function createScene({ calm }) {
     run(P.advect, T.fwd, { hole: bent, haul, vel: vel[0], src: heat[0], dt, aspect });
     run(P.advect, T.back, { hole: bent, haul, vel: vel[0], src: T.fwd, dt: -dt, aspect });
     const burn = 0.6 * (L * L + 0.0009) ** -0.4;
-    run(P.sharpen, heat[1], { swell, mood, hole: bent, haul, flow: tear, vel: vel[0], src: heat[0], fwd: T.fwd, back: T.back, emit: T.emit, cool: [burn, burn, 4.2, 4.6], dt, aspect, level: L, time, px: heat[0].px, keep: place === 'home' ? [0, 0, 0, 1] : [1, 1, 1, 1] }); heat.reverse();
+    run(P.sharpen, heat[1], { swell, mood, hole: bent, haul, flow: tear, vel: vel[0], src: heat[0], fwd: T.fwd, back: T.back, emit: T.emit[0], was: T.emit[1], cool: [burn, burn, 4.2, 4.6], dt, aspect, level: L, time, px: heat[0].px, keep: place === 'home' ? [0, 0, 0, 1] : [1, 1, 1, 1] }); heat.reverse();
   }
 
   // Ask the GPU how hot each heart is, and collect the answer a few frames later so nothing waits.
@@ -575,7 +575,7 @@ export async function createScene({ calm }) {
       P.ember.set({ res, dpr, hole: bent, ink: colors.ink }); gl.drawArrays(gl.POINTS, 0, embers.length);
       gl.bindVertexArray(flat); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     }
-    if (frozen.k > 0) { const r = hearts[0].size * 1.9; P.clock.set({ ...ringing, at: [gx, H - gy], ring: [frozen.size, frozen.t, pageTime() % 600] }); quad(P.clock, { face: dial, box: [gx, gy, r, r], time, back: step(frozen.flow), rest: colors.rest }); }
+    if (frozen.k > 0) { const r = hearts[0].size * 1.9; P.clock.set({ ...ringing, at: [gx, H - gy], ring: [frozen.size, frozen.t, pageTime() % 600], on: step(frozen.k) }); quad(P.clock, { face: dial, box: [gx, gy, r, r], time, back: step(frozen.flow), rest: colors.rest }); }
     if (frozen.k > 0 && frozen.k < 1 && !calm.matches) {
       gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE); // the ring alone, over everything
       P.burn.set({ ...ringing, t: frozen.t, time: pageTime() % 600, at: [gx, H - gy], from: hearts[0].size * 1.1, to: Math.hypot(W, H) * 3.2 }); gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -632,7 +632,7 @@ export async function createScene({ calm }) {
     update(dt, real);
     if (alive()) {
       // Two small steps instead of one big one: fast flames would otherwise leave evenly spaced ridges.
-      if (frozen.pace) { simulate((dt * frozen.pace) / 2); simulate((dt * frozen.pace) / 2); if (place === 'enter') past.keep(time, T, moment()); } if (place === 'enter') feel(); render();
+      if (frozen.pace) { const half = (dt * frozen.pace) / 2; simulate(half, time - half); simulate(half, time); if (place === 'enter') past.keep(time, T, moment()); } if (place === 'enter') feel(); render();
     }
   }
   const spin = () => {
@@ -770,7 +770,7 @@ export async function createScene({ calm }) {
   const middle = (b) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2, size: b.width });
 
   const quench = () => { past?.forget(); level = levelV = asked = goal = target = 0; rises = []; embers = []; blasts = []; wells = []; flight = null; hearts = []; Object.assign(frozen, { on: false, back: false, flow: 0, k: 0, size: 0, pace: 1 }); Object.assign(hole, { on: false, k: 0, now: 0, out: null }); passing = null; pen.textContent = ''; };
-  const now = () => { if (alive()) { update(0.001); simulate(0.001); render(); } };
+  const now = () => { if (alive()) { update(0.001); simulate(0.001, time); render(); } };
 
   try { if (gl) setup(); } catch (e) { console.error(e); gl = null; }
   if (!gl) chill(NEVER);
