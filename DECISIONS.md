@@ -36,3 +36,5 @@
 - The air is thin: slow swirls and slowly drifting hearts lose little speed, while fast ones are held back by turbulence, which grows with speed (`FORCE` in `src/shaders.js`, `AIR` in `src/motion.js`). A wind across the whole screen dies down by itself (`gale`), and hearts bounce off the screen's edges (`bounce` in `repel`).
 - Flames are heated along the air's path through each step, so the length of a step leaves no stripes in them (`SHARPEN`).
 - The fire page links to this repository, next to Back.
+- Every script, the stylesheet and the icon are asked for with the whole site's version in their address (`version` in `build.mjs`), so caches never mix versions or keep an old answer. The server needs nothing for this.
+- The title is 炎 | homura.ai on both pages, and the icon is Homura's own drawing (`public/icon.svg`).
