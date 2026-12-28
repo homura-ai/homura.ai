@@ -45,7 +45,7 @@ async function go(view, push = true) {
     sync();
     const box = $('gate').getBoundingClientRect();
     if (view === 'enter') { scene.start(box, home, parseFloat(getComputedStyle($('gate')).filter.slice(11)) || 1); await scene.pass(1, box); }
-    else { await scene.pass(-1, box); inherit(home, scene.great); wake(); scene.rest(); }
+    else { follow(); await scene.pass(-1, box); inherit(home, scene.great); wake(); scene.rest(); }
     body.dataset.view = view;
     delete body.dataset.fresh;
     describe(view);
@@ -80,9 +80,12 @@ if (body.dataset.view === 'home') shine();
 /* ---------- The home page's heart moves like the ones by the fire ---------- */
 const home = loose(), art = $('gate').firstElementChild, pose = (transform) => $('home').style.setProperty('--pose', transform); // for the heart, its light and where it can be touched
 let frame = 0, then = 0;
+const show = () => pose(`translate(${home.ox}px, ${home.oy}px) rotate(${home.turn}rad) scale(${1 + home.swell})`);
+// On the way back its light already shines around the heart that the fire's canvas still draws, and moves with it.
+function follow() { if (body.dataset.moving === 'home') { inherit(home, scene.great); show(); requestAnimationFrame(follow); } }
 function sway(now) {
   settle(home, Math.min(1 / 30, (now - then) / 1000), Math.max(0.004, (now - then) / 1000)); then = now;
-  pose(`translate(${home.ox}px, ${home.oy}px) rotate(${home.turn}rad) scale(${1 + home.swell})`);
+  show();
   const still = !home.pushes.length && ['ox', 'oy', 'vx', 'vy', 'turn', 'turnV', 'swell', 'swellV'].every((k) => Math.abs(home[k]) < 0.0005);
   frame = still ? 0 : requestAnimationFrame(sway);
 }
