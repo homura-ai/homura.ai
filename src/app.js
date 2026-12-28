@@ -113,7 +113,7 @@ $('gate').addEventListener('click', (e) => { if (e.detail && !calm.matches && ho
 $('back').addEventListener('click', (e) => { if (plain(e) && !stuck) { e.preventDefault(); go('home'); } });
 addEventListener('popstate', () => stuck ? location.reload() : go(location.pathname.startsWith('/enter') ? 'enter' : 'home', false));
 
-/* ---------- Toast after 15 seconds without a click, or 10 on the home page ---------- */
+/* ---------- Toast after 15 seconds without a click, or 5 on the home page ---------- */
 const COLD = 'The fire won’t light. Check your connection and try again.';
 let idle;
 const say = (text) => { toast.textContent = text; toast.classList.add('on'); };
@@ -138,7 +138,7 @@ const wait = (ms) => new Promise((done) => (idle = setTimeout(done, ms)));
 async function arm() {
   clearTimeout(idle);
   for (let n = 0; ; n++) {
-    await wait(n || body.dataset.view !== 'home' ? 15000 : 10000);
+    await wait(n || body.dataset.view !== 'home' ? 15000 : 5000);
     const all = hints(), text = all[n % all.length];
     if (busy || !text) return;
     if (toast.classList.contains('on') && toast.textContent !== text) { toast.classList.remove('on'); await wait(850); }
