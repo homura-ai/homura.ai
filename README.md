@@ -26,7 +26,7 @@ To update, `git pull`.
 - `src/app.js`: page changes, history, the 15-second toast
 - `src/fire.js`: the `/enter` scene: fluid simulation, hearts, cursor, embers, page transition, color panel (`PALETTES` holds the palettes)
 - `src/past.js`: the recording that lets time run backwards
-- `src/guide.js`: the words of the guide; update it when there is something new to do
+- `src/guide.js`: the words of the hints and the guide; update it when there is something new to do
 - `src/motion.js`: the springs and easing both pages share
 - `src/shaders.js`: all shaders; `src/gl.js`: WebGL2 helpers
 - `src/heart.mjs`, `src/heartform.js`: the heart's shape and the textures made from it

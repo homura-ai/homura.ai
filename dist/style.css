@@ -41,7 +41,10 @@ body[data-view=home]:not([data-moving]) #enter, body[data-view=enter]:not([data-
 #gate { transition: filter .5s linear(0.0000, 0.0000, 0.0000, 0.0000, 0.0001, 0.0011, 0.0041, 0.0110, 0.0230, 0.0409, 0.0650, 0.0947, 0.1296, 0.1686, 0.2110, 0.2560, 0.3029, 0.3512, 0.4003, 0.4500, 0.5000, 0.5500, 0.5997, 0.6488, 0.6971, 0.7440, 0.7890, 0.8314, 0.8704, 0.9053, 0.9350, 0.9591, 0.9770, 0.9890, 0.9959, 0.9989, 0.9999, 1.0000, 1.0000, 1.0000, 1.0000); }
 #gate:hover { filter: brightness(1.12); }
 #gate, .heart { touch-action: none; } /* a finger can flick them too */
-#gate i { pointer-events: none; } /* its glow reaches past the link */
+/* The middle heart is felt only where it is solid: this is its outline, a little inside the glow. */
+#gate { pointer-events: none; }
+#gate b { position: absolute; inset: 0; pointer-events: auto; }
+#gate b, body:not(:has(.nogl)) .heart.great:not(:focus-visible) { clip-path: polygon(50.0% 93.6%, 43.2% 86.5%, 33.2% 77.9%, 22.9% 67.7%, 14.8% 55.7%, 11.5% 41.9%, 12.7% 33.9%, 15.9% 27.5%, 20.7% 22.8%, 26.5% 19.9%, 32.8% 19.0%, 37.8% 19.7%, 42.0% 21.9%, 45.5% 25.3%, 48.1% 29.9%, 50.0% 35.4%, 51.9% 29.9%, 54.5% 25.3%, 58.0% 21.9%, 62.2% 19.7%, 67.2% 19.0%, 73.5% 19.9%, 79.3% 22.8%, 84.1% 27.5%, 87.3% 33.9%, 88.5% 41.9%, 85.2% 55.7%, 77.1% 67.7%, 66.8% 77.9%, 56.8% 86.5%); }
 /* 72 beats per minute, as one smooth swell of light */
 @keyframes beat { 0% { filter: brightness(1.0000) } 3.125% { filter: brightness(1.0012) } 6.25% { filter: brightness(1.0049) } 9.375% { filter: brightness(1.0110) } 12.5% { filter: brightness(1.0190) } 15.625% { filter: brightness(1.0289) } 18.75% { filter: brightness(1.0401) } 21.875% { filter: brightness(1.0523) } 25% { filter: brightness(1.0650) } 28.125% { filter: brightness(1.0777) } 31.25% { filter: brightness(1.0899) } 34.375% { filter: brightness(1.1011) } 37.5% { filter: brightness(1.1110) } 40.625% { filter: brightness(1.1190) } 43.75% { filter: brightness(1.1251) } 46.875% { filter: brightness(1.1288) } 50% { filter: brightness(1.1300) } 53.125% { filter: brightness(1.1288) } 56.25% { filter: brightness(1.1251) } 59.375% { filter: brightness(1.1190) } 62.5% { filter: brightness(1.1110) } 65.625% { filter: brightness(1.1011) } 68.75% { filter: brightness(1.0899) } 71.875% { filter: brightness(1.0777) } 75% { filter: brightness(1.0650) } 78.125% { filter: brightness(1.0523) } 81.25% { filter: brightness(1.0401) } 84.375% { filter: brightness(1.0289) } 87.5% { filter: brightness(1.0190) } 90.625% { filter: brightness(1.0110) } 93.75% { filter: brightness(1.0049) } 96.875% { filter: brightness(1.0012) } 100% { filter: brightness(1.0000) } }
 
@@ -70,8 +73,13 @@ body[data-view=home]:not([data-moving]) #enter, body[data-view=enter]:not([data-
 #guide { display: block; outline: none; }
 #guide h2 { font: inherit; font-size: 1.45rem; color: #fff; }
 #guide h2 ~ h2 { margin-top: 16px; }
-#guide dt { margin-top: 8px; font-size: 1.2rem; color: #fff; }
-#guide dd { margin: 0; font-size: 1.1rem; line-height: 1.25; color: #cdb4ee; }
+#guide button { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; padding: 7px 0; font: inherit; font-size: 1.2rem; line-height: 1.2; text-align: left; color: #fff; background: none; border: 0; cursor: pointer; text-shadow: var(--halo); transition: text-shadow .3s linear(0.0000, 0.0000, 0.0000, 0.0000, 0.0001, 0.0011, 0.0041, 0.0110, 0.0230, 0.0409, 0.0650, 0.0947, 0.1296, 0.1686, 0.2110, 0.2560, 0.3029, 0.3512, 0.4003, 0.4500, 0.5000, 0.5500, 0.5997, 0.6488, 0.6971, 0.7440, 0.7890, 0.8314, 0.8704, 0.9053, 0.9350, 0.9591, 0.9770, 0.9890, 0.9959, 0.9989, 0.9999, 1.0000, 1.0000, 1.0000, 1.0000); }
+#guide button:hover { text-shadow: var(--lit); }
+#guide button:focus-visible { outline-offset: 0; }
+#guide button::after { content: ''; flex: none; width: 11px; height: 7px; background: #cdb4ee; clip-path: polygon(0 0, 50% 70%, 100% 0, 50% 100%); transition: transform .4s linear(0.0000, 0.0000, 0.0000, 0.0000, 0.0001, 0.0011, 0.0041, 0.0110, 0.0230, 0.0409, 0.0650, 0.0947, 0.1296, 0.1686, 0.2110, 0.2560, 0.3029, 0.3512, 0.4003, 0.4500, 0.5000, 0.5500, 0.5997, 0.6488, 0.6971, 0.7440, 0.7890, 0.8314, 0.8704, 0.9053, 0.9350, 0.9591, 0.9770, 0.9890, 0.9959, 0.9989, 0.9999, 1.0000, 1.0000, 1.0000, 1.0000); }
+#guide button[aria-expanded=true]::after { transform: rotate(180deg); }
+#guide .fold p { overflow: hidden; min-height: 0; font-size: 1.1rem; line-height: 1.25; color: #cdb4ee; }
+#guide .fold p::after { content: ''; display: block; height: 8px; }
 .sheet.open { opacity: 1; transform: none; }
 .sheet.warm { opacity: .004; transform: none; }
 .sheet.warm, .sheet.warm * { transition: none; }
@@ -87,7 +95,7 @@ body[data-view=home]:not([data-moving]) #enter, body[data-view=enter]:not([data-
 /* The custom colors unfold when they are needed. */
 #folds { margin-top: -18px; }
 .fold { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .4s linear(0.0000, 0.0000, 0.0000, 0.0000, 0.0001, 0.0011, 0.0041, 0.0110, 0.0230, 0.0409, 0.0650, 0.0947, 0.1296, 0.1686, 0.2110, 0.2560, 0.3029, 0.3512, 0.4003, 0.4500, 0.5000, 0.5500, 0.5997, 0.6488, 0.6971, 0.7440, 0.7890, 0.8314, 0.8704, 0.9053, 0.9350, 0.9591, 0.9770, 0.9890, 0.9959, 0.9989, 0.9999, 1.0000, 1.0000, 1.0000, 1.0000), opacity .4s linear(0.0000, 0.0000, 0.0000, 0.0000, 0.0001, 0.0011, 0.0041, 0.0110, 0.0230, 0.0409, 0.0650, 0.0947, 0.1296, 0.1686, 0.2110, 0.2560, 0.3029, 0.3512, 0.4003, 0.4500, 0.5000, 0.5500, 0.5997, 0.6488, 0.6971, 0.7440, 0.7890, 0.8314, 0.8704, 0.9053, 0.9350, 0.9591, 0.9770, 0.9890, 0.9959, 0.9989, 0.9999, 1.0000, 1.0000, 1.0000, 1.0000); will-change: opacity; }
-.fold.open, .warm .fold { grid-template-rows: 1fr; opacity: 1; }
+.fold.open, #panel.warm .fold { grid-template-rows: 1fr; opacity: 1; }
 .fold fieldset { overflow: hidden; min-height: 0; }
 .fold legend { padding-top: 18px !important; }
 .modes label:last-child { grid-column: 1 / -1; }

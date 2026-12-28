@@ -20,9 +20,10 @@ export function draw(h, dx, dy, size) {
 // Stroked by a pointer that is at (x, y) from the heart's middle and moved by (mx, my) in dt seconds. The heart turns
 // like a wheel under a hand: a stroke along its edge drags it round, one through its middle doesn't, and a slow one
 // hardly grips. A fast flick near the edge sends it right round, and each one after adds to the spin, without limit.
+// It is felt up to `edge` heart sizes from the middle.
 // Nothing here is cut off at a limit: every effect fades in and levels off smoothly.
-export function brush(h, mx, my, x, y, size, dt) {
-  const near = step((0.8 - Math.hypot(x, y) / size) / 0.3);
+export function brush(h, mx, my, x, y, size, dt, edge = 0.8) {
+  const near = step((edge - Math.hypot(x, y) / size) / 0.3);
   if (!near) return;
   const speed = Math.hypot(mx, my) / dt, grip = 1 - Math.exp((-dt * 6500) / size / (1 + (1400 / (speed + 1)) ** 4));
   const wheel = (x * my - y * mx) / dt / (x * x + y * y + (size * 0.25) ** 2);

@@ -19,12 +19,13 @@
 - Nothing on screen changes in one step: colors, swatches, panel, toast, resizing and the first page load all ease. Exceptions: focus outlines, native color pickers, losing WebGL, and returning to a tab.
 - Without WebGL 2, or if the fire can't start, the page keeps its hearts, says why, and hides the fire's controls (`chill` in `src/fire.js`).
 - On short screens the home page scrolls and the heart shrinks a little.
-- After 15 seconds without a click the page hints at what to click. Hints about everything else there is to do take turns with it, and also come every 25 seconds by themselves, until each has been done once. Change them: `hints` and `TRICKS` in `src/app.js`.
+- After 15 seconds without a click the page hints at what to click. Hints about everything else there is to do take turns with it, and also come every 25 seconds by themselves, until each has been done once. Change them: `hints` in `src/app.js` and `tips` in `src/guide.js`.
 - The ring between the pages turns with the heart (`turn` in `BURN`).
 - Clicking a heart, the fire or the dark makes a gravity well there for a moment: every heart falls towards it, the far ones hardest (`fall` in `src/motion.js`). A clicked heart also dips inwards (`draw`), and one can be dragged and thrown (`grab`, `drag`).
 - Clicking the fire or any heart sets off the same burst, in that flame's color (`erupt` in `src/fire.js`). Only clicking the fire raises it (`stoke`). A cold heart can catch from its own burst.
 - Only the middle heart is tied. The others float free and push each other apart, which spreads them into a triangular tiling (`repel` in `src/motion.js`). The buttons, and the hint while it shows, are bodies of negative mass that push them away as well (`body`); there are 30 of them on every screen (`SMALL` in `src/fire.js`), sized by the room there is, so only the screen's shape changes how it looks.
-- The guide lists everything there is to do (`src/guide.js`).
+- The guide lists everything there is to do, each line in the same words as its hint (`tips` in `src/guide.js`), and unfolds to say more when clicked.
+- The middle heart answers only where it is solid, on both pages: `clip-path` in `src/style.css`, `edge` in `brush` (`src/motion.js`).
 - The air in the fire's simulation carries the hearts: each one feels it where it is (`PROBE` in `src/shaders.js`, `WIND` in `src/fire.js`).
 - The fire sinks back to its first height by itself, most of the way in half a minute (`sink` in `update`). Small hearts burn out 10 to 20 seconds after they caught, unless the fire or the cursor is on them (`fuel`); the great one keeps burning.
 - Holding a heart, or Enter on one, sends it on laps around the middle with the rest chasing it (`soar` in `src/fire.js`).

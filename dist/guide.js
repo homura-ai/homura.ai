@@ -1,34 +1,55 @@
-// The guide: everything there is to do by the fire, in words that fit a mouse or a finger. With reduced motion (calm)
-// hearts keep still, so it leaves out what would move them.
-export function guide(touch, calm) {
+// The hints about what there is to do, by the name learn() in motion.js knows each by. The guide opens with the same words.
+export const tips = (touch) => {
   const click = touch ? 'Tap' : 'Click';
+  return {
+    spin: 'The heart can spin. Flick its edge.',
+    drag: 'Drag a heart and let it go.',
+    fire: `${click} the fire to feed it.`,
+    heart: `${click} a heart and the rest fall in.`,
+    fly: 'Hold a small heart and watch it fly.',
+    stop: 'Hold the middle heart to stop time.',
+    dark: `${click} the dark to pull them there.`,
+    hole: 'Hold the dark and see what opens.',
+    sweep: touch ? null : 'Sweep through the fire.',
+  };
+};
+export const BACK = 'Hold it again to turn back time.';
+
+// The guide: everything there is to do by the fire, in words that fit a mouse or a finger. Each line unfolds to say more.
+// With reduced motion (calm) hearts keep still, so it leaves out what would move them.
+export function guide(touch, calm) {
+  const click = touch ? 'Tap' : 'Click', tip = tips(touch);
   const parts = {
     'The fire': [
-      [`${click} it`, 'It bursts, leaps up and burns higher, then slowly sinks back. Loose flames count too.'],
-      !touch && ['Move through it', 'The flames are swept along with you.'],
+      [tip.fire, 'It bursts, leaps up and burns higher, then slowly sinks back over half a minute. Loose flames count too, wherever they have drifted.'],
+      !touch && [tip.sweep, 'The flames are swept along with you.'],
+      ['The fire lights the hearts.', calm ? 'Every heart the flames reach catches. Small ones burn out after a while.' : 'Every heart the flames reach catches, and the fire’s wind blows them about. Small ones burn out after a while; the middle one keeps burning.'],
     ],
     'The hearts': [
-      [`${click} one`, calm ? 'It bursts into flame.' : 'It bursts into flame and draws the others in.'],
-      !touch && ['Rest on one', 'Your burning cursor lights it in a moment.'],
-      !calm && [touch ? 'Swipe them around' : 'Push them around', 'They float free and spread themselves out again. Only the one in the middle is tied.'],
-      !calm && ['Hold the middle one', `Time stops for everything else. ${click} it and time runs on.`],
-      !calm && ['Hold it again', 'Time runs backwards, faster and faster, all the way to the moment you came. What you undo stays undone.'],
-      !calm && [`${click} the dark`, 'They all fall towards that spot. The fire and every heart pull them in too.'],
-      !calm && ['Hold the dark', 'A black hole opens and swallows what comes near. Let go and it bursts.'],
-      !calm && ['Flick across its edge', 'It spins. Flick again and it spins faster, with no limit.'],
-      !calm && ['Drag one', 'It comes with you. Let go while moving and it flies on.'],
-      !calm && ['Hold a small one', 'It takes off and the rest chase it, round and round, until you let go.'],
-      ['Feed the fire', calm ? 'Every heart the flames reach catches.' : 'Every heart the flames reach catches, and its wind blows them about. Small ones burn out after a while.'],
+      [calm ? `${click} a heart to set it off.` : tip.heart, calm ? 'It bursts into flame.' : 'It bursts into flame and draws the others in, the far ones hardest. Then they drift apart again.'],
+      !touch && ['Rest on a heart to light it.', 'Your cursor is a flame of its own. A moment on a heart is enough.'],
+      !calm && [`${touch ? 'Swipe' : 'Push'} the hearts around.`, 'They float free and spread themselves out again. Only the one in the middle is tied.'],
+      !calm && [tip.spin, 'Flick again and it spins faster, with no limit. Left alone, it sways upright.'],
+      !calm && [tip.drag, 'It comes with you. Let go while moving and it flies on.'],
+      !calm && [tip.fly, 'It takes off and the rest chase it, round and round the middle, until you let go.'],
     ],
+    ...(!calm && { 'Time and the dark': [
+      [tip.stop, `Everything else stands still, flames and all, but you can still move the hearts by hand. ${click} the middle heart and time runs on.`],
+      [BACK, 'While time stands still, hold the middle heart once more. Time runs backwards, faster and faster, as far as the moment you came. Let go to stop there. What you undo stays undone.'],
+      [tip.dark, 'Every heart falls towards that spot, then drifts back.'],
+      [tip.hole, 'A black hole. It bends the light and swallows what comes near. Let go and it bursts.'],
+    ] }),
     'Change the fire': [
-      ['Pick colors', 'For the first fire, the second and the hearts, each on its own. Custom lets you mix them yourself.'],
-      ['Gradual colors', 'Turn it off to see stripes.'],
-      ['Let it die down', 'The fire sinks and every heart goes out.'],
+      ['Pick your colors.', 'Choose them for the first fire, the second and the hearts, each on its own. Custom lets you mix them yourself.'],
+      ['Turn off gradual colors for stripes.', 'Each color then keeps to its own band.'],
+      ['Let it die down.', 'The fire sinks and every heart goes out.'],
     ],
     'Getting around': [
-      ['Back', `To the first page. ${click} its heart to return.${calm ? '' : ' It spins too.'}`],
-      !touch && ['Keyboard', `Tab goes from heart to heart and Enter clicks.${calm ? '' : ' Hold Enter and the heart takes off.'} Escape closes this.`],
+      ['Go back to the first page.', `Back is in the corner. ${click} the heart there to return.${calm ? '' : ' That heart spins too.'}`],
+      !touch && ['Use the keyboard.', `Tab goes from heart to heart and Enter clicks.${calm ? '' : ' Hold Enter and a small heart takes off, or the middle one stops time.'} Escape closes this.`],
     ],
   };
-  return Object.entries(parts).map(([name, list]) => `<h2>${name}</h2><dl>${list.filter(Boolean).map(([what, then]) => `<dt>${what}</dt><dd>${then}</dd>`).join('')}</dl>`).join('');
+  let n = 0;
+  const entry = ([what, more]) => `<button type="button" aria-expanded="false" aria-controls="more${++n}">${what}</button><div id="more${n}" class="fold" inert><p>${more}</p></div>`;
+  return Object.entries(parts).map(([name, list]) => `<h2>${name}</h2>${list.filter(Boolean).map(entry).join('')}`).join('');
 }

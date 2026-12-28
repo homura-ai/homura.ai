@@ -1,3 +1,4 @@
+import { BACK, tips } from './guide.js';
 import { fill } from './heart.js';
 import { brush, drag, draw, grab, inherit, loose, listeners, release, settle, done } from './motion.js';
 
@@ -64,11 +65,11 @@ async function go(view, push = true) {
 }
 
 /* ---------- The home page's heart moves like the ones by the fire ---------- */
-const home = loose(), art = $('gate').firstElementChild;
+const home = loose(), art = $('gate').firstElementChild, felt = art.nextElementSibling; // drawn, and where it can be touched
 let frame = 0, then = 0;
 function sway(now) {
   settle(home, Math.min(1 / 30, (now - then) / 1000)); then = now;
-  art.style.transform = `translate(${home.ox}px, ${home.oy}px) rotate(${home.turn}rad) scale(${1 + home.swell})`;
+  art.style.transform = felt.style.transform = `translate(${home.ox}px, ${home.oy}px) rotate(${home.turn}rad) scale(${1 + home.swell})`;
   const still = !home.pushes.length && ['ox', 'oy', 'vx', 'vy', 'turn', 'turnV', 'swell', 'swellV'].every((k) => Math.abs(home[k]) < 0.0005);
   frame = still ? 0 : requestAnimationFrame(sway);
 }
@@ -78,7 +79,7 @@ $('home').addEventListener('pointermove', (e) => {
   const since = Math.min(0.05, Math.max(0.004, (e.timeStamp - stroked) / 1000)), b = $('gate').getBoundingClientRect(); stroked = e.timeStamp;
   if (calm.matches) return;
   if (home.held && home.from.id === e.pointerId) { drag(home, e); wake(); }
-  if (!home.drag) brush(home, e.movementX || 0, e.movementY || 0, e.clientX - b.x - b.width / 2 - home.ox, e.clientY - b.y - b.height / 2 - home.oy, b.width, since);
+  if (!home.drag) brush(home, e.movementX || 0, e.movementY || 0, e.clientX - b.x - b.width / 2 - home.ox, e.clientY - b.y - b.height / 2 - home.oy, b.width, since, 0.6);
   if (home.pushes.length) wake();
 });
 for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) addEventListener(t, (e) => { if (home.from?.id === e.pointerId) release(home); });
@@ -87,7 +88,7 @@ document.addEventListener('visibilitychange', () => release(home));
 $('gate').addEventListener('contextmenu', (e) => { if (e.pointerType !== 'mouse') e.preventDefault(); }); // a long press holds the heart
 $('gate').addEventListener('pointerdown', (e) => { if (calm.matches || home.held) return; $('gate').setPointerCapture(e.pointerId); grab(home, e, { x: home.ox, y: home.oy }); const b = $('gate').getBoundingClientRect(); draw(home, b.x + b.width / 2 - e.clientX, b.y + b.height / 2 - e.clientY, b.width); wake(); });
 
-calm.addEventListener('change', () => { Object.assign(home, loose()); art.style.transform = ''; });
+calm.addEventListener('change', () => { Object.assign(home, loose()); art.style.transform = felt.style.transform = ''; });
 
 const plain = (e) => !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button);
 $('gate').addEventListener('click', (e) => { if (e.detail && !calm.matches && home.dragged) return e.preventDefault(); if (plain(e) && !stuck) { e.preventDefault(); go('enter'); } });
@@ -101,29 +102,19 @@ const say = (text) => { toast.textContent = text; toast.classList.add('on'); };
 let trickShown = 0; // when one of them last came by itself
 function hush() { clearTimeout(idle); toast.classList.remove('on'); }
 const verb = () => (matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click');
-// One hint for everything there is to do. Those in HOME go for the first page's heart too, and those in CALM for visitors
-// who asked for less motion. learn() in motion.js is told when each has been done.
-const TRICKS = {
-  spin: () => 'The heart can spin. Flick its edge.',
-  drag: () => 'Drag a heart and let it go.',
-  fire: () => `${verb()} the fire to feed it.`,
-  heart: () => `${verb()} a heart and the rest fall in.`,
-  fly: () => 'Hold a small heart and watch it fly.',
-  stop: () => 'Hold the middle heart to stop time.',
-  dark: () => `${verb()} the dark to pull them there.`,
-  hole: () => 'Hold the dark and see what opens.',
-  sweep: () => (verb() === 'Tap' ? null : 'Sweep through the fire.'),
-};
+// tips() in guide.js has one hint for everything there is to do. Those in HOME go for the first page's heart too, and those
+// in CALM for visitors who asked for less motion. learn() in motion.js is told when each has been done.
+const TRICKS = () => tips(verb() === 'Tap');
 const HOME = ['spin', 'drag'], CALM = ['fire'];
 function hints() {
   const home = body.dataset.view === 'home';
   if (!home && (!scene || scene.cold)) return [];
-  if (!home && scene.stopped) return [`Time stands still. ${verb()} the middle heart.`, ...(done.has('back') ? [] : ['Hold it again to turn back time.'])];
+  if (!home && scene.stopped) return [`Time stands still. ${verb()} the middle heart.`, ...(done.has('back') ? [] : [BACK])];
   const first = home ? `The heart is waiting. ${verb()} it.` : scene.heartLit ? `The fire is hungry. ${verb()} it.` : `The heart is still cold. ${verb()} it.`;
   return [first, ...tricks()];
 }
 // Hints about what hasn't been tried yet.
-const tricks = () => scene?.stopped ? [] : Object.keys(TRICKS).filter((t) => !done.has(t) && (body.dataset.view === 'enter' || HOME.includes(t)) && (!calm.matches || CALM.includes(t))).map((t) => TRICKS[t]()).filter(Boolean);
+const tricks = () => scene?.stopped ? [] : Object.entries(TRICKS()).filter(([t]) => !done.has(t) && (body.dataset.view === 'enter' || HOME.includes(t)) && (!calm.matches || CALM.includes(t))).map(([, hint]) => hint).filter(Boolean);
 // Each hint gets fifteen seconds, then fades into the next. hush() stops the timer, and with it the whole round.
 const wait = (ms) => new Promise((done) => (idle = setTimeout(done, ms)));
 async function arm() {
@@ -136,7 +127,7 @@ async function arm() {
     const still = hints(); say(still[n % still.length] ?? text); // what was tried during the fade needs no hint
   }
 }
-const isTrick = () => Object.values(TRICKS).some((hint) => hint() === toast.textContent);
+const isTrick = () => Object.values(TRICKS()).includes(toast.textContent);
 listeners.push(() => { if (toast.classList.contains('on') && isTrick() && !tricks().includes(toast.textContent)) { hush(); arm(); } });
 // These also come every 25 seconds, in turn, even to someone who never stops clicking, and clicks leave them up long
 // enough to read.
