@@ -37,7 +37,7 @@ export function guide(touch, calm) {
       [tip.stop, `Everything else stands still, flames and all, but you can still move the hearts by hand. ${click} the middle heart and time runs on.`],
       [BACK, 'While time stands still, hold the middle heart once more. Time runs backwards, faster and faster, as far as the moment you came. Let go to stop there. What you undo stays undone.'],
       [tip.dark, 'Every heart falls towards that spot, then drifts back.'],
-      [tip.hole, 'A black hole. It bends the light around it and draws in the air, the flames and the hearts. Whatever falls towards its edge slows down, reddens and goes dark. Let go and it all bursts out again.'],
+      [tip.hole, 'A black hole. It bends the light around it and draws in the air, the flames and the hearts. The air heats up until it glows. Whatever falls towards its edge slows down, reddens and goes dark. Let go and it all bursts out again.'],
     ] }),
     'Change the fire': [
       ['Pick your colors.', 'Choose them for the first fire, the second and the hearts, each on its own. Custom lets you mix them yourself.'],

@@ -218,8 +218,8 @@ void main() {
 
 // Heat to light. Palettes run from the cool edge to the hot core, in linear colour.
 export const GLOW = `${HEAD}${NOISE}
-uniform sampler2D u_heat, u_vel; uniform vec3 u_one[4], u_two[4], u_vio[4], u_vio2[4]; uniform float u_aspect, u_time, u_level, u_gradual, u_mood, u_flow;
-${RAMP}${VEIL}
+uniform sampler2D u_heat; uniform vec3 u_one[4], u_two[4], u_vio[4], u_vio2[4]; uniform float u_time, u_level, u_gradual, u_mood, u_flow;
+${DRIFT}${RAMP}${VEIL}
 void main() {
   vec4 h = texture(u_heat, v); vec2 u = texture(u_vel, v).xy;
   // Thin bright sheets inside the flames, leaning with the flow and rising with it.
@@ -229,6 +229,13 @@ void main() {
   float n1 = 2. * noise(a) - 1., n2 = 2. * noise(a * vec2(2.7, 1.9) + 13.) - 1., sheet = exp(-1.7 * n1 * n1), fine = exp(-1.7 * n2 * n2);
   h.xy *= .36 + .48 * sheet * sheet + .26 * fine * fine * (.4 + sheet);
   h.xy *= mix(.95, .76, u_level); h.zw *= .8;
+  if (u_hole.w > 0.) {
+    // Air that falls towards the hole slows down and so is squeezed, as many times as its time runs slow, and heats up by
+    // the 0.4th power of that: flames burn hotter, and plain air begins to glow, in two arms that wind inwards.
+    vec2 d = vec2(v.x * u_aspect, v.y) - u_hole.xy; float r = length(d) / (u_hole.z + 1e-5) + 1e-3;
+    float hotter = pow(max(lapse(v), .02), -.4 * u_hole.w), arm = .5 + .5 * sin(2. * atan(d.y, d.x) + 5. * log(r) + u_time * 3.);
+    h = (h * hotter + vec4(1. - arm, arm, 0., 0.) * .75 * (hotter - 1.) * (.7 + .6 * noise(vec2(9. * log(r) + u_time * 5., arm * 3.)))) * mix(1., sm(.9, 1.1, r), u_hole.w);
+  }
   float fire = h.x + h.y, s = fire > 1e-4 ? h.y / fire : 0.;
   s = mix(sm(.4, .6, s), s, u_gradual); // stripes, or one fire shading into the other
   vec3 c = mix(ramp(u_one, fire), ramp(u_two, fire), s) 
@@ -278,9 +285,10 @@ export const BLEND = `${HEAD}
 uniform sampler2D u_a, u_b; uniform float u_k;
 void main() { o = mix(texture(u_a, v), texture(u_b, v), u_k); }`;
 export const UNPACK = `${HEAD}
-uniform sampler2D u_a, u_b, u_va, u_vb, u_now; uniform float u_k, u_span, u_fresh, u_aspect;
+${DRIFT}
+uniform sampler2D u_a, u_b, u_va, u_vb, u_now; uniform float u_k, u_span, u_fresh;
 void main() {
-  vec2 went = mix(texture(u_va, v).xy, texture(u_vb, v).xy, u_k) / vec2(u_aspect, 1.) * u_span;
+  vec2 went = mix(u_haul, mix(texture(u_va, v).xy, texture(u_vb, v).xy, u_k), lapse(v)) / vec2(u_aspect, 1.) * u_span;
   vec4 a = texture(u_a, v - went * u_k), b = texture(u_b, v + went * (1. - u_k));
   o = mix(texture(u_now, v), mix(a * a, b * b, u_k) * 3., u_fresh);
 }`;

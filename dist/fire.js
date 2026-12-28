@@ -272,7 +272,7 @@ export async function createScene({ calm }) {
   const table = (list, keys) => { const out = new Float32Array(list.length * keys.length); list.forEach((x, i) => keys.forEach((k, j) => (out[i * keys.length + j] = x[k]))); return out; };
   const shares = (list, keys) => { const t = table(list, keys); for (let i = 0; i < t.length; i += keys.length) { t[i] /= W; t[i + 1] /= H; } return t; }; // x and y come first in both
   const copy = (list) => list.map((x) => ({ ...x }));
-  const moment = () => ({ world: [level, levelV, goal, target, asked, mood, scroll, tear, wind, windV, hole.x / W, hole.y / H, hole.k, hole.now], hearts: shares(kin, KEPT), lit: kin.map((h) => h.lit), embers: shares(embers, SPARK), rises: copy(rises), blasts: copy(blasts), wells: copy(wells.filter((w) => !w.chase)), blast: Object.assign([...blast], { power: blast.power, at: blast.at }) });
+  const moment = () => ({ world: [level, levelV, goal, target, asked, mood, scroll, tear, wind, windV, hole.x / W, hole.y / H, hole.k, hole.now], out: hole.out, hearts: shares(kin, KEPT), lit: kin.map((h) => h.lit), embers: shares(embers, SPARK), rises: copy(rises), blasts: copy(blasts), wells: copy(wells.filter((w) => !w.chase)), blast: Object.assign([...blast], { power: blast.power, at: blast.at }) });
   function rewind(real) {
     if (!frozen.back && !frozen.flow) return;
     if (past.start > time) { frozen.back = false; frozen.flow = 0; return; }
@@ -290,6 +290,7 @@ export async function createScene({ calm }) {
     const [a, b, k, apart] = past.at(time);
     [level, levelV, goal, target, asked, mood, scroll, tear, wind, windV, hole.x, hole.y, hole.k, hole.now] = a.world.map((x, i) => mix(x, b.world[i], k));
     ({ rises, blasts, wells, blast } = { rises: copy(a.rises), blasts: copy(a.blasts), wells: copy(a.wells), blast: Object.assign([...a.blast], { power: a.blast.power, at: a.blast.at }) });
+    hole.out = a.out;
     // Places are recorded as shares of the window, which may have another size by now.
     hole.x *= W; hole.y *= H; wells = wells.map((w) => (w.to.el ? { ...w, to: kin[w.to.key] } : w));
     kin.forEach((h, i) => {
@@ -301,16 +302,16 @@ export async function createScene({ calm }) {
     embers = Array.from({ length: apart > 0.5 ? 0 : a.embers.length / SPARK.length }, (_, i) => Object.fromEntries(SPARK.map((key, j) => [key, a.embers[i * SPARK.length + j]])));
     for (const p of embers) { p.x *= W; p.y *= H; }
     feel.stale = true; // what the GPU was asked before this moment no longer holds
-    past.show(time, T, T.back, step(frozen.fresh), W / H);
+    past.show(time, T, T.back, step(frozen.fresh), W / H, holeAt(), apart ? [((b.world[10] - a.world[10]) * W) / H / apart, (a.world[11] - b.world[11]) / apart] : [0, 0]);
   }
   // The black hole. It opens where empty space is held, follows the pointer, and bursts when let go. Seen from here nothing
   // ever quite falls in: time runs slower and slower for a heart near its edge (`lapse`), so it sinks towards the edge without
   // reaching it, while its light reddens and goes out. Whatever is that close moves along with the hole.
-  const hole = { on: false, wait: 0, k: 0, now: 0, x: 0, y: 0, vx: 0, vy: 0, toX: 0, toY: 0, at: 0, freed: 0 }; // at: when it last let go, freed: how far open it was then
+  const hole = { on: false, wait: 0, k: 0, now: 0, x: 0, y: 0, vx: 0, vy: 0, toX: 0, toY: 0, out: null }; // out: where and when it last let go (as shares of the window), and how far open it was
   const openHole = (e) => { hole.burst = false; if (!calm.matches && !frozen.on && !hole.on) Object.assign(hole, { on: true, id: e.pointerId, wait: 0.3, toX: e.clientX, toY: e.clientY }, hole.k ? {} : { x: e.clientX, y: e.clientY }); };
   function shutHole() {
     const was = hole.on && hole.now > 0.02; hole.on = false; if (!was) return false;
-    hole.at = time; hole.freed = hole.now;
+    hole.out = { x: hole.x / W, y: hole.y / H, at: time, now: hole.now };
     // Everything it had drawn in is flung out again.
     for (const h of hearts) if (h.free) { const x = h.x - hole.x, y = h.y - hole.y, d = Math.hypot(x, y) || 1, f = (hole.now * 2.6 * field.reach) / (0.35 + d / field.reach) / d; shove(h, x * f, y * f, (Math.random() - 0.5) * 9 * hole.now); }
     erupt(hole.x, hole.y, 2, 0.3 + 0.5 * hole.now); blasts.push({ x: hole.x, y: hole.y, kind: 0, size: 0.8 * hole.now * unit(), t: -0.08 }, { x: hole.x, y: hole.y, kind: 1, size: 0.6 * hole.now * unit(), t: -0.16 });
@@ -478,7 +479,7 @@ export async function createScene({ calm }) {
   const holeAt = () => [hole.x / H, 1 - hole.y / H, (holeSize() * hole.now) / H, hole.now];
   function simulate(dt) {
     const res = [W, H], aspect = W / H, L = clamp(level), hand = cursorSize(), bent = holeAt(), haul = [hole.vx / H, -hole.vy / H];
-    const swell = [bent[0], bent[1], 6 * hole.freed * tap((time - hole.at) / 0.7), (2.5 * holeSize()) / H];
+    const { out } = hole, swell = out ? [out.x * aspect, 1 - out.y, 6 * out.now * tap((time - out.at) / 0.7), (2.5 * holeSize()) / H] : [0, 0, 0, 1];
     gl.bindVertexArray(flat); gl.disable(gl.BLEND);
     // Where the heat comes from.
     run(P.bed, T.emit, { mood, time, aspect, gradual: colors.gradual[0], level: L, power: clamp(level / 0.06) });
@@ -549,7 +550,7 @@ export async function createScene({ calm }) {
     const res = [W, H], aspect = W / H, blur = T.blur;
     gl.bindVertexArray(flat); gl.disable(gl.BLEND);
     if (place === 'home') { into(null); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); return drawCursor(res, aspect); }
-    run(P.glow, T.glow, { mood, flow: scroll, heat: T.heat[0], vel: T.vel[0], level: clamp(level), ...colors, gradual: colors.gradual[0], aspect, time });
+    run(P.glow, T.glow, { hole: holeAt(), mood, flow: scroll, heat: T.heat[0], vel: T.vel[0], level: clamp(level), ...colors, gradual: colors.gradual[0], aspect, time });
     blur.forEach((b, i) => { const src = i ? blur[i - 1] : T.glow; run(P.shrink, b, { src, px: [src.px[0] * 1.5, src.px[1] * 1.5] }); });
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
     for (let i = blur.length - 1; i > 0; i--) run(P.grow, blur[i - 1], { src: blur[i], px: blur[i].px });
@@ -767,7 +768,7 @@ export async function createScene({ calm }) {
 
   const middle = (b) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2, size: b.width });
 
-  const quench = () => { past?.forget(); level = levelV = asked = goal = target = 0; rises = []; embers = []; blasts = []; wells = []; flight = null; hearts = []; Object.assign(frozen, { on: false, back: false, flow: 0, k: 0, size: 0, pace: 1 }); Object.assign(hole, { on: false, k: 0, now: 0 }); passing = null; pen.textContent = ''; };
+  const quench = () => { past?.forget(); level = levelV = asked = goal = target = 0; rises = []; embers = []; blasts = []; wells = []; flight = null; hearts = []; Object.assign(frozen, { on: false, back: false, flow: 0, k: 0, size: 0, pace: 1 }); Object.assign(hole, { on: false, k: 0, now: 0, out: null }); passing = null; pen.textContent = ''; };
   const now = () => { if (alive()) { update(0.001); simulate(0.001); render(); } };
 
   try { if (gl) setup(); } catch (e) { console.error(e); gl = null; }
