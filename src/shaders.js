@@ -245,10 +245,10 @@ void main() {
   vec4 a = texture(u_a, v - went * u_k), b = texture(u_b, v + went * (1. - u_k));
   o = mix(texture(u_now, v), mix(a * a, b * b, u_k) * 3., u_fresh);
 }`;
-// The fire on the screen. Inside u_still (centre and size in pixels) time has stopped and the colour has drained away.
+// The fire on the screen.
 // Around u_hole (centre in screen heights, radius, strength) light is bent as it passes, and none comes back from within.
-export const FINAL = `${HEAD}${NOISE}${TONE}${SOFT}${EDGE}
-uniform sampler2D u_glow, u_bloom; uniform float u_time, u_aspect; uniform vec2 u_res; uniform vec4 u_still, u_hole;
+export const FINAL = `${HEAD}${NOISE}${TONE}${SOFT}
+uniform sampler2D u_glow, u_bloom; uniform float u_time, u_aspect; uniform vec4 u_hole;
 void main() {
   vec2 at = v, away = vec2(v.x * u_aspect, v.y) - u_hole.xy; float r = length(away) + 1e-4, ring = u_hole.z * 1.5;
   at -= away / vec2(u_aspect, 1.) * min(u_hole.w * ring * ring / (r * r), 3.);
@@ -256,17 +256,13 @@ void main() {
   float x = (r - u_hole.z) / (u_hole.z * .32 + 1e-4), peak = exp(.05 - sqrt(x * x + .0025)) * u_hole.w;
   c *= 1. - u_hole.w * (1. - sm(.75, 1.15, r / (u_hole.z + 1e-4)));
   c = 1. - (1. - c) * exp(-(vec3(.75, .3, 1.5) * peak * peak + 2.6 * pow(peak, 16.)));
-  if (u_still.z > 0.) {
-    float gone = 1. / (1. + exp(clamp(heart(turned(v * u_res - u_still.xy) / u_still.z) * 60., -40., 40.)));
-    c = mix(c, dot(c, vec3(.35, .45, .2)) * vec3(.5, .42, .72), gone * u_still.w);
-  }
   o = vec4(c + (hash(gl_FragCoord.xy + fract(u_time) * 61.) - .5) / 160., 1.);
 }`;
 // A heart is one shape. Its opacity is highest in the middle and falls smoothly to nothing. The cursor's heart is
 // the same shape and fade, wearing the fire's colours.
 export const HEART_ROOM = 2; // the quad is this much wider than the heart, to hold the fade
 export const HEART_FS = `${HEAD.replace('in vec2 v;', 'in vec2 v; in vec2 q;')}${NOISE}${TONE}${SOFT}
-uniform sampler2D u_shape, u_aura; uniform vec3 u_dye[7], u_next[7]; uniform int u_n, u_m; uniform float u_turned, u_many; uniform float u_glyph, u_lit, u_beat, u_solid, u_gradual, u_clear, u_fade, u_still; uniform vec3 u_vio[4], u_rest;
+uniform sampler2D u_shape, u_aura; uniform vec3 u_dye[7], u_next[7]; uniform int u_n, u_m; uniform float u_turned, u_many; uniform float u_glyph, u_lit, u_beat, u_solid, u_gradual, u_clear, u_fade; uniform vec3 u_vio[4], u_rest;
 // The cursor's stripes. Gradual: every colour spreads softly over its neighbours. Striped: each keeps to its band.
 vec3 flag(vec3 dye[7], int n, float y) {
   float f = (y - .226) / mix(.6, .66, u_gradual); f = mix(clamp(f, 0., 1.), f, u_gradual); // every stripe lands where the heart is solid enough to show it
@@ -302,7 +298,6 @@ void main() {
   float melt = .5 + .5 / (1. + exp((dot(hub, hub) - .0157) / .0025));
   vec3 pale = mix(c, vec3(1., .985, 1.), .94);
   c = mix(c, pale, (1. - (1. - ink) * exp(-s.b * 1.1)) * melt * u_glyph);
-  c = mix(c, dot(c, vec3(.35, .45, .2)) * vec3(.62, .52, .86), u_still);
   o = vec4(c * a, a * (1. - u_clear)); // u_clear is how much of the fire behind shows through
 
 }`;
