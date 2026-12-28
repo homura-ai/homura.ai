@@ -1,12 +1,12 @@
 // The fire: a fluid simulation. Heat rises, curls and cools, passing through the hearts, which it can light.
-import * as S from './shaders.js?v=644e5f4cc3';
-import { program, target as surface } from './gl.js?v=644e5f4cc3';
-import { clockFace } from './clock.js?v=644e5f4cc3';
-import { guide } from './guide.js?v=644e5f4cc3';
-import { fill } from './heart.js?v=644e5f4cc3';
-import { heartTextures } from './heartform.js?v=644e5f4cc3';
-import { createPast } from './past.js?v=644e5f4cc3';
-import { body, brush, clamp, drag, draw, fall, grab, inherit, learn, loose, release, repel, scatter, settle, shove, step } from './motion.js?v=644e5f4cc3';
+import * as S from './shaders.js?v=8bbfb72576';
+import { program, target as surface } from './gl.js?v=8bbfb72576';
+import { clockFace } from './clock.js?v=8bbfb72576';
+import { guide } from './guide.js?v=8bbfb72576';
+import { fill } from './heart.js?v=8bbfb72576';
+import { heartTextures } from './heartform.js?v=8bbfb72576';
+import { createPast } from './past.js?v=8bbfb72576';
+import { body, brush, clamp, drag, draw, fall, grab, inherit, learn, loose, release, repel, scatter, settle, shove, step } from './motion.js?v=8bbfb72576';
 
 // Each palette has two flames, from the cool edge to the hot core: the first and second fire use one each, and
 // the hearts burn with both. In Lesbian they are the two halves of the seven-stripe flag.
