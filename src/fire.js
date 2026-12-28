@@ -306,21 +306,22 @@ export async function createScene({ calm }) {
   // The black hole. It opens where empty space is held, follows the pointer, and bursts when let go. Seen from here nothing
   // ever quite falls in: time runs slower and slower for a heart near its edge (`lapse`), so it sinks towards the edge without
   // reaching it, while its light reddens and goes out. Whatever is that close moves along with the hole.
-  const hole = { on: false, wait: 0, k: 0, now: 0, x: 0, y: 0, toX: 0, toY: 0 };
+  const hole = { on: false, wait: 0, k: 0, now: 0, x: 0, y: 0, vx: 0, vy: 0, toX: 0, toY: 0, at: 0, freed: 0 }; // at: when it last let go, freed: how far open it was then
   const openHole = (e) => { hole.burst = false; if (!calm.matches && !frozen.on && !hole.on) Object.assign(hole, { on: true, id: e.pointerId, wait: 0.3, toX: e.clientX, toY: e.clientY }, hole.k ? {} : { x: e.clientX, y: e.clientY }); };
   function shutHole() {
     const was = hole.on && hole.now > 0.02; hole.on = false; if (!was) return false;
+    hole.at = time; hole.freed = hole.now;
     // Everything it had drawn in is flung out again.
     for (const h of hearts) if (h.free) { const x = h.x - hole.x, y = h.y - hole.y, d = Math.hypot(x, y) || 1, f = (hole.now * 2.6 * field.reach) / (0.35 + d / field.reach) / d; shove(h, x * f, y * f, (Math.random() - 0.5) * 9 * hole.now); }
     erupt(hole.x, hole.y, 2, 0.3 + 0.5 * hole.now); blasts.push({ x: hole.x, y: hole.y, kind: 0, size: 0.8 * hole.now * unit(), t: -0.08 }, { x: hole.x, y: hole.y, kind: 1, size: 0.6 * hole.now * unit(), t: -0.16 });
     return true;
   }
   function gape(dt) {
-    for (const h of hearts) h.loose = h.lapse = 1;
+    for (const h of hearts) h.loose = h.lapse = 1; hole.vx = hole.vy = 0;
     if (hole.on && hole.wait > 0) { hole.wait -= dt; return; }
     hole.k = clamp(hole.k + (hole.on ? dt / 1.1 : -dt / 0.35)); hole.now = step(hole.k); if (!hole.k) return;
     if (hole.on) learn('hole');
-    const follow = hole.on ? 1 - Math.exp(-dt * 9) : 0, dx = (hole.toX - hole.x) * follow, dy = (hole.toY - hole.y) * follow; hole.x += dx; hole.y += dy;
+    const follow = hole.on ? 1 - Math.exp(-dt * 9) : 0, dx = (hole.toX - hole.x) * follow, dy = (hole.toY - hole.y) * follow; hole.x += dx; hole.y += dy; if (dt) { hole.vx = dx / dt; hole.vy = dy / dt; }
     const reach = Math.hypot(W, H) * 0.3, size = holeSize() * hole.now + 1e-3;
     for (const h of hearts) {
       if (h.free) { const d = Math.hypot(hole.x - dx - h.x, hole.y - dy - h.y); h.lapse = Math.max(0, 1 - size / d); h.x += dx * (1 - h.lapse); h.y += dy * (1 - h.lapse); h.lost += dt * (1 - h.lapse); }
@@ -430,7 +431,7 @@ export async function createScene({ calm }) {
       // The small ones burn out by themselves, and need a moment before they can catch again.
       const byHand = mouse.on && hole.now < 0.5 && Math.hypot(h.x + h.ox - mouse.x, h.y + h.oy - mouse.y) < h.size * (h.main ? 0.4 : 0.5);
       if (h.free) {
-        h.fuel = byHand && h.lit ? Math.max(h.fuel, 3) : h.fuel - tick * h.rate;
+        h.fuel = byHand && h.lit ? Math.max(h.fuel, 3) : h.fuel - tick * h.rate * h.lapse;
         if (h.lit && h.fuel < 0) { h.lit = false; h.fade = 2.5; label(h); }
       }
       // A heart catches when real flames, or the cursor's own, stay on it; it cools if they leave.
@@ -442,7 +443,7 @@ export async function createScene({ calm }) {
         if (h.resting || (h.free && h.burn > 0) || passing?.dir < 0 || (h.main && !freed && level <= 0.3)) h.warm = 0;
         if (h.warm > 1) ignite(h);
       }
-      h.burn = clamp(h.burn + (h.lit ? tick : -tick) * h.rate / (h.lit ? 0.6 : h.fade)); h.fire = step(h.burn);
+      h.burn = clamp(h.burn + (h.lit ? tick : -tick) * h.rate * h.lapse / (h.lit ? 0.6 : h.fade)); h.fire = step(h.burn);
       settle(h, tick * (h.drag ? 1 : h.rate * h.lapse)); // time stopped or not, a heart can be moved by hand
       // Its button goes where it goes.
       if (Math.hypot(h.x + h.ox - h.atX - h.dx, h.y + h.oy - h.atY - h.dy) > 0.4) { h.dx = h.x + h.ox - h.atX; h.dy = h.y + h.oy - h.atY; h.el.style.translate = `${h.dx.toFixed(1)}px ${h.dy.toFixed(1)}px`; }
@@ -456,11 +457,12 @@ export async function createScene({ calm }) {
     for (const p of embers) {
       p.age += dt; const swirl = Math.sin(p.y * 0.021 + p.seed) + Math.sin(p.y * 0.009 - time * 1.7 + p.seed * 2);
       p.vx += (swirl * 130 + wind * 90 - p.vx * 1.3) * dt; p.vy += (-150 - p.vy) * 0.8 * dt;
+      let lapse = 1; // near the hole a spark slows down like everything else
       if (hole.now) {
         const x = hole.x - p.x, y = hole.y - p.y, size = holeSize() * hole.now + 1e-3, d = Math.hypot(x, y) + 1, pull = (hole.now * 2400 * unit() * size) / (d + size);
-        p.vx += ((x - y * 0.7) / d) * pull * dt; p.vy += ((y + x * 0.7) / d) * pull * dt; if (d < size * 1.2) p.age = p.dur;
+        p.vx += ((x - y * 0.7) / d) * pull * dt; p.vy += ((y + x * 0.7) / d) * pull * dt; lapse = Math.max(0, 1 - size / d);
       }
-      p.x += p.vx * dt; p.y += p.vy * dt;
+      p.x += mix(hole.vx, p.vx, lapse) * dt; p.y += mix(hole.vy, p.vy, lapse) * dt;
     }
     embers = embers.filter((p) => p.age < p.dur);
     const zone = Math.round(clamp(level * 0.95, 0.12, 0.9) * 100);
@@ -475,7 +477,8 @@ export async function createScene({ calm }) {
 
   const holeAt = () => [hole.x / H, 1 - hole.y / H, (holeSize() * hole.now) / H, hole.now];
   function simulate(dt) {
-    const res = [W, H], aspect = W / H, L = clamp(level), hand = cursorSize();
+    const res = [W, H], aspect = W / H, L = clamp(level), hand = cursorSize(), bent = holeAt(), haul = [hole.vx / H, -hole.vy / H];
+    const swell = [bent[0], bent[1], 6 * hole.freed * tap((time - hole.at) / 0.7), (2.5 * holeSize()) / H];
     gl.bindVertexArray(flat); gl.disable(gl.BLEND);
     // Where the heat comes from.
     run(P.bed, T.emit, { mood, time, aspect, gradual: colors.gradual[0], level: L, power: clamp(level / 0.06) });
@@ -490,16 +493,16 @@ export async function createScene({ calm }) {
     gl.disable(gl.BLEND);
 
     const { vel, p, heat } = T;
-    run(P.advect, vel[1], { vel: vel[0], src: vel[0], dt, aspect }); vel.reverse();
+    run(P.advect, vel[1], { hole: bent, haul, vel: vel[0], src: vel[0], dt, aspect }); vel.reverse();
     run(P.force, vel[1], { mood, hole: holeAt(), vel: vel[0], heat: heat[0], dt, aspect, time, wind, level: L, px: vel[0].px, blast, hand: [mouse.x / H, 1 - mouse.y / H, clamp(mouse.vx / H, -2.5, 2.5) * mouse.glow, clamp(-mouse.vy / H, -2.5, 2.5) * mouse.glow] }); vel.reverse();
-    run(P.diverge, T.div, { hole: holeAt(), aspect, vel: vel[0], heat: heat[0], px: vel[0].px });
+    run(P.diverge, T.div, { swell, hole: bent, aspect, vel: vel[0], heat: heat[0], px: vel[0].px });
     for (let i = 0; i < 22; i++) { run(P.jacobi, p[1], { p: p[0], div: T.div, px: vel[0].px }); p.reverse(); }
     run(P.project, vel[1], { p: p[0], vel: vel[0], px: vel[0].px }); vel.reverse();
 
-    run(P.advect, T.fwd, { vel: vel[0], src: heat[0], dt, aspect });
-    run(P.advect, T.back, { vel: vel[0], src: T.fwd, dt: -dt, aspect });
+    run(P.advect, T.fwd, { hole: bent, haul, vel: vel[0], src: heat[0], dt, aspect });
+    run(P.advect, T.back, { hole: bent, haul, vel: vel[0], src: T.fwd, dt: -dt, aspect });
     const burn = 0.6 * (L * L + 0.0009) ** -0.4;
-    run(P.sharpen, heat[1], { mood, hole: holeAt(), flow: tear, vel: vel[0], src: heat[0], fwd: T.fwd, back: T.back, emit: T.emit, cool: [burn, burn, 4.2, 4.6], dt, aspect, level: L, time, px: heat[0].px, keep: place === 'home' ? [0, 0, 0, 1] : [1, 1, 1, 1] }); heat.reverse();
+    run(P.sharpen, heat[1], { swell, mood, hole: bent, haul, flow: tear, vel: vel[0], src: heat[0], fwd: T.fwd, back: T.back, emit: T.emit, cool: [burn, burn, 4.2, 4.6], dt, aspect, level: L, time, px: heat[0].px, keep: place === 'home' ? [0, 0, 0, 1] : [1, 1, 1, 1] }); heat.reverse();
   }
 
   // Ask the GPU how hot each heart is, and collect the answer a few frames later so nothing waits.
@@ -592,7 +595,7 @@ export async function createScene({ calm }) {
   // The burning cursor is on top of everything, on both pages and between them.
   function drawCursor(res, aspect) {
     gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_COLOR, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    P.hand.set({ heat: T.heat[0], one: colors.one, two: colors.two, hand: [mouse.x / W, 1 - mouse.y / H], aspect, time }); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    P.hand.set({ hole: holeAt(), heat: T.heat[0], one: colors.one, two: colors.two, hand: [mouse.x / W, 1 - mouse.y / H], aspect, time }); gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     const s = cursorSize() * S.HEART_ROOM;
     if (s < 1) return;
