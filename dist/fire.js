@@ -1,12 +1,12 @@
 // The fire: a fluid simulation. Heat rises, curls and cools, passing through the hearts, which it can light.
-import * as S from './shaders.js?v=ede3b2406f';
-import { program, target as surface } from './gl.js?v=ede3b2406f';
-import { clockFace } from './clock.js?v=ede3b2406f';
-import { guide } from './guide.js?v=ede3b2406f';
-import { fill } from './heart.js?v=ede3b2406f';
-import { heartTextures } from './heartform.js?v=ede3b2406f';
-import { createPast } from './past.js?v=ede3b2406f';
-import { body, brush, clamp, drag, draw, fall, grab, inherit, learn, loose, release, repel, scatter, settle, shove, step } from './motion.js?v=ede3b2406f';
+import * as S from './shaders.js?v=644b124236';
+import { program, target as surface } from './gl.js?v=644b124236';
+import { clockFace } from './clock.js?v=644b124236';
+import { guide } from './guide.js?v=644b124236';
+import { fill } from './heart.js?v=644b124236';
+import { heartTextures } from './heartform.js?v=644b124236';
+import { createPast } from './past.js?v=644b124236';
+import { body, brush, clamp, drag, draw, fall, grab, inherit, learn, loose, release, repel, scatter, settle, shove, step } from './motion.js?v=644b124236';
 
 // Each palette has two flames, from the cool edge to the hot core: the first and second fire use one each, and
 // the hearts burn with both. In Lesbian they are the two halves of the seven-stripe flag.
@@ -658,7 +658,7 @@ export async function createScene({ calm }) {
     if (!calm.matches && e.type === 'pointermove') for (const h of hearts) if (h.held && !h.used && h.from.id === e.pointerId) { drag(h, e); if (h.drag && flight?.heart === h) flight = null; }
     if (!ui && !calm.matches && e.type === 'pointermove') for (const h of hearts) if (!h.drag) {
       const x = e.clientX - h.x - h.ox, y = e.clientY - h.y - h.oy;
-      brush(h, e.movementX || 0, e.movementY || 0, x, y, h.size, since, h.main ? 0.6 : 0.8);
+      brush(h, e.movementX || 0, e.movementY || 0, x, y, h.size, since, h.main ? 0.6 : 0.65);
     }
     // Only a mouse becomes the burning heart. A finger just touches things.
     if (e.pointerType !== 'mouse') { mouse.on = false; return; }

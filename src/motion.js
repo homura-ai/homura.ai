@@ -17,17 +17,20 @@ export function draw(h, dx, dy, size) {
   const pull = 120 + size * 0.7;
   shove(h, -level((dx / size) * 2, 1) * pull, -level((dy / size) * 2, 1) * pull, -level((dx / size) * 2, 1) * 0.05, -0.95);
 }
-// Stroked by a pointer that is at (x, y) from the heart's middle and moved by (mx, my) in dt seconds. The heart turns
-// like a wheel under a hand: a stroke along its edge drags it round, one through its middle doesn't, and a slow one
-// hardly grips. A fast flick near the edge sends it right round, and each one after adds to the spin, without limit.
-// It is felt up to `edge` heart sizes from the middle.
-// Nothing here is cut off at a limit: every effect fades in and levels off smoothly.
-export function brush(h, mx, my, x, y, size, dt, edge = 0.8) {
+// How hard a heart is to turn, next to how hard it is to move.
+const inertia = (size) => 0.12 * size * size;
+// Stroked by a pointer that is at (x, y) from the heart's middle and moved by (mx, my) in dt seconds. This is friction: the
+// pointer rubs over the surface where it touches it and pulls that very spot along, towards its own speed. Through the
+// middle that only pushes the heart, and off the middle it turns it too, more the further out. A spot that already moves
+// along with the pointer feels nothing, so rubbing can't make it spin faster than the hand moves. Slow strokes hardly grip.
+// It is felt up to `edge` heart sizes from the middle. Returns whether it was.
+export function brush(h, mx, my, x, y, size, dt, edge = 0.65) {
   const near = step((edge - Math.hypot(x, y) / size) / 0.3);
-  if (!near) return;
-  const speed = Math.hypot(mx, my) / dt, grip = 1 - Math.exp((-dt * 6500) / size / (1 + (1400 / (speed + 1)) ** 4));
-  const wheel = (x * my - y * mx) / dt / (x * x + y * y + (size * 0.25) ** 2);
-  shove(h, level(mx, 40) * 1.7 * near, level(my, 40) * 1.7 * near, wheel * grip * near * 0.009 * Math.sqrt(size));
+  if (!near) return false;
+  const slipX = mx / dt - h.vx + h.turnV * y, slipY = my / dt - h.vy - h.turnV * x, slip = slipX * slipX + slipY * slipY;
+  const ease = 1 + (x * x + y * y) / inertia(size), rub = (3 * near * slip) / (slip + 900 * 900), pull = (1 - Math.exp(-rub * ease * dt)) / ease;
+  h.vx += slipX * pull; h.vy += slipY * pull; h.turnV += ((x * slipY - y * slipX) * pull) / inertia(size);
+  return true;
 }
 // Soft springs with just enough damping never to swing past the middle (damping = 2 * sqrt(stiffness)). Turning is
 // different: it hangs like a pendulum, so with enough speed it goes over the top and round, then sways upright.
@@ -36,7 +39,7 @@ export function brush(h, mx, my, x, y, size, dt, edge = 0.8) {
 // (dx, dy) is from the heart's middle to the pointer: it is held at that very point of the heart, however it turns.
 export function grab(h, e, at, dx, dy, size) {
   h.held = true; h.dragged = h.used = false; h.from = { id: e.pointerId, x: e.clientX, y: e.clientY, atX: at.x, atY: at.y };
-  const c = Math.cos(h.turn), n = Math.sin(h.turn); h.grip = { dx, dy, x: dx * c + dy * n, y: dy * c - dx * n, inertia: 0.12 * size * size };
+  const c = Math.cos(h.turn), n = Math.sin(h.turn); h.grip = { dx, dy, x: dx * c + dy * n, y: dy * c - dx * n, inertia: inertia(size) };
 }
 export function drag(h, e) {
   const x = e.clientX - h.from.x, y = e.clientY - h.from.y;

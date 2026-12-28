@@ -29,7 +29,7 @@ export function guide(touch, calm) {
       [calm ? `${click} a heart to set it off.` : tip.heart, calm ? 'It bursts into flame.' : 'It bursts into flame and draws the others in, the far ones hardest. Then they drift apart again.'],
       !touch && ['Rest on a heart to light it.', 'Your cursor is a flame of its own. A moment on a heart is enough.'],
       !calm && [`${touch ? 'Swipe' : 'Push'} the hearts around.`, 'They float free and spread themselves out again. Only the one in the middle is tied.'],
-      !calm && [tip.spin, 'Flick again and it spins faster, with no limit. Left alone, it sways upright.'],
+      !calm && [tip.spin, 'Your touch drags its surface along by friction: the further from its middle and the faster you go, the more it turns. Left alone, it sways upright.'],
       !calm && [tip.drag, 'You hold it at the very point you grab, and the rest swings along behind. Let go while moving and it flies on, still turning.'],
       !calm && [tip.fly, 'It flares up and takes off, and the rest chase it, round and round the middle, until you let go.'],
     ],
