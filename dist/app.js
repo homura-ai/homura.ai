@@ -1,7 +1,7 @@
-import { BACK, tips } from './guide.js?v=3d2a1ed67a';
-import { fill } from './heart.js?v=3d2a1ed67a';
-import { castLight } from './light.js?v=3d2a1ed67a';
-import { brush, drag, draw, grab, inherit, loose, listeners, release, settle, done } from './motion.js?v=3d2a1ed67a';
+import { BACK, tips } from './guide.js?v=1082bcafec';
+import { fill } from './heart.js?v=1082bcafec';
+import { castLight } from './light.js?v=1082bcafec';
+import { brush, drag, draw, grab, inherit, loose, listeners, release, settle, done } from './motion.js?v=1082bcafec';
 
 const $ = (id) => document.getElementById(id);
 const body = document.body, toast = $('toast');
@@ -17,7 +17,7 @@ try {
 
 // If the fire can't be loaded, the links between the pages go back to being plain links, which load everything afresh.
 let stuck = false;
-const load = () => (loading ??= import('./fire.js?v=3d2a1ed67a').then((m) => m.createScene({ calm })).then((s) => (scene = s)).catch((e) => { stuck = true; throw e; }));
+const load = () => (loading ??= import('./fire.js?v=1082bcafec').then((m) => m.createScene({ calm })).then((s) => (scene = s)).catch((e) => { stuck = true; throw e; }));
 
 // The page's title and description, for the address bar, bookmarks and sharing.
 function describe(view) {
@@ -45,7 +45,7 @@ async function go(view, push = true) {
     sync();
     const box = $('gate').getBoundingClientRect();
     if (view === 'enter') { scene.start(box, home, parseFloat(getComputedStyle($('gate')).filter.slice(11)) || 1); await scene.pass(1, box); }
-    else { follow(); await scene.pass(-1, box); inherit(home, scene.great); wake(); scene.rest(); }
+    else { follow(box.x + box.width / 2, box.y + box.height / 2); await scene.pass(-1, box); inherit(home, scene.great); wake(); scene.rest(); }
     body.dataset.view = view;
     delete body.dataset.fresh;
     describe(view);
@@ -80,9 +80,9 @@ if (body.dataset.view === 'home') shine();
 /* ---------- The home page's heart moves like the ones by the fire ---------- */
 const home = loose(), art = $('gate').firstElementChild, pose = (transform) => $('home').style.setProperty('--pose', transform); // for the heart, its light and where it can be touched
 let frame = 0, then = 0;
-const show = () => pose(`translate(${home.ox}px, ${home.oy}px) rotate(${home.turn}rad) scale(${1 + home.swell})`);
+const show = (x = home.ox, y = home.oy) => pose(`translate(${x}px, ${y}px) rotate(${home.turn}rad) scale(${1 + home.swell})`);
 // On the way back its light already shines around the heart that the fire's canvas still draws, and moves with it.
-function follow() { if (body.dataset.moving === 'home') { inherit(home, scene.great); show(); requestAnimationFrame(follow); } }
+function follow(x, y) { if (body.dataset.moving === 'home') { const [atX, atY] = scene.spot; inherit(home, scene.great); show(atX - x, atY - y); requestAnimationFrame(() => follow(x, y)); } }
 function sway(now) {
   settle(home, Math.min(1 / 30, (now - then) / 1000), Math.max(0.004, (now - then) / 1000)); then = now;
   show();
