@@ -426,6 +426,12 @@ export async function createScene({ calm }) {
       h.airX += (h.gustX * calmAir - h.airX) * follow; h.airY += (h.gustY * calmAir - h.airY) * follow;
       h.ax += h.airX * WIND; h.ay += h.airY * WIND;
     }
+    // Beside a cursor that moves slowly a small heart holds still, so that the cursor can land on it.
+    const calmly = mouse.on && !frozen.k && !hole.now && !flight?.lead ? 1 - step((Math.hypot(mouse.vx, mouse.vy) - 250) / 900) : 0;
+    if (calmly) for (const h of hearts) if (h.free) {
+      const still = calmly * step((1.1 - Math.hypot(h.x - mouse.x, h.y - mouse.y) / h.size) / 0.6);
+      h.ax = mix(h.ax, -h.vx * 28, still); h.ay = mix(h.ay, -h.vy * 28, still);
+    }
     for (const h of hearts) {
       const age = time - h.born;
       h.pop = h.main && (h.shared || frozen.k) ? 1 : step((age - 0.35 - h.d / 1100) / 0.8);

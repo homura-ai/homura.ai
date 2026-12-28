@@ -1,12 +1,12 @@
 // The fire: a fluid simulation. Heat rises, curls and cools, passing through the hearts, which it can light.
-import * as S from './shaders.js?v=bad5435c1f';
-import { program, target as surface } from './gl.js?v=bad5435c1f';
-import { clockFace } from './clock.js?v=bad5435c1f';
-import { guide } from './guide.js?v=bad5435c1f';
-import { fill } from './heart.js?v=bad5435c1f';
-import { heartTextures } from './heartform.js?v=bad5435c1f';
-import { createPast } from './past.js?v=bad5435c1f';
-import { body, brush, clamp, drag, draw, fall, grab, inherit, learn, loose, release, repel, scatter, settle, shove, step } from './motion.js?v=bad5435c1f';
+import * as S from './shaders.js?v=644e5f4cc3';
+import { program, target as surface } from './gl.js?v=644e5f4cc3';
+import { clockFace } from './clock.js?v=644e5f4cc3';
+import { guide } from './guide.js?v=644e5f4cc3';
+import { fill } from './heart.js?v=644e5f4cc3';
+import { heartTextures } from './heartform.js?v=644e5f4cc3';
+import { createPast } from './past.js?v=644e5f4cc3';
+import { body, brush, clamp, drag, draw, fall, grab, inherit, learn, loose, release, repel, scatter, settle, shove, step } from './motion.js?v=644e5f4cc3';
 
 // Each palette has two flames, from the cool edge to the hot core: the first and second fire use one each, and
 // the hearts burn with both. In Lesbian they are the two halves of the seven-stripe flag.
@@ -425,6 +425,12 @@ export async function createScene({ calm }) {
     for (const h of hearts) {
       h.airX += (h.gustX * calmAir - h.airX) * follow; h.airY += (h.gustY * calmAir - h.airY) * follow;
       h.ax += h.airX * WIND; h.ay += h.airY * WIND;
+    }
+    // Beside a cursor that moves slowly a small heart holds still, so that the cursor can land on it.
+    const calmly = mouse.on && !frozen.k && !hole.now && !flight?.lead ? 1 - step((Math.hypot(mouse.vx, mouse.vy) - 250) / 900) : 0;
+    if (calmly) for (const h of hearts) if (h.free) {
+      const still = calmly * step((1.1 - Math.hypot(h.x - mouse.x, h.y - mouse.y) / h.size) / 0.6);
+      h.ax = mix(h.ax, -h.vx * 28, still); h.ay = mix(h.ay, -h.vy * 28, still);
     }
     for (const h of hearts) {
       const age = time - h.born;
