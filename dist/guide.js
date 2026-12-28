@@ -30,7 +30,7 @@ export function guide(touch, calm) {
       !touch && ['Rest on a heart to light it.', 'Your cursor is a flame of its own. A moment on a heart is enough.'],
       !calm && [`${touch ? 'Swipe' : 'Push'} the hearts around.`, 'They float free and spread themselves out again. Only the one in the middle is tied.'],
       !calm && [tip.spin, 'Flick again and it spins faster, with no limit. Left alone, it sways upright.'],
-      !calm && [tip.drag, 'It comes with you. Let go while moving and it flies on.'],
+      !calm && [tip.drag, 'You hold it at the very point you grab, and the rest swings along behind. Let go while moving and it flies on, still turning.'],
       !calm && [tip.fly, 'It flares up and takes off, and the rest chase it, round and round the middle, until you let go.'],
     ],
     ...(!calm && { 'Time and the dark': [

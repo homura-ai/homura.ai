@@ -86,7 +86,7 @@ for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) addEventLi
 addEventListener('blur', () => release(home));
 document.addEventListener('visibilitychange', () => release(home));
 $('gate').addEventListener('contextmenu', (e) => { if (e.pointerType !== 'mouse') e.preventDefault(); }); // a long press holds the heart
-$('gate').addEventListener('pointerdown', (e) => { if (calm.matches || home.held) return; $('gate').setPointerCapture(e.pointerId); grab(home, e, { x: home.ox, y: home.oy }); const b = $('gate').getBoundingClientRect(); draw(home, b.x + b.width / 2 - e.clientX, b.y + b.height / 2 - e.clientY, b.width); wake(); });
+$('gate').addEventListener('pointerdown', (e) => { if (calm.matches || home.held) return; $('gate').setPointerCapture(e.pointerId); const b = $('gate').getBoundingClientRect(); grab(home, e, { x: home.ox, y: home.oy }, e.clientX - b.x - b.width / 2 - home.ox, e.clientY - b.y - b.height / 2 - home.oy, b.width); draw(home, b.x + b.width / 2 - e.clientX, b.y + b.height / 2 - e.clientY, b.width); wake(); });
 
 calm.addEventListener('change', () => { Object.assign(home, loose()); art.style.transform = felt.style.transform = ''; });
 

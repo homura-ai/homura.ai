@@ -1,12 +1,12 @@
 // The fire: a fluid simulation. Heat rises, curls and cools, passing through the hearts, which it can light.
-import * as S from './shaders.js?v=965e9d0b60';
-import { program, target as surface } from './gl.js?v=965e9d0b60';
-import { clockFace } from './clock.js?v=965e9d0b60';
-import { guide } from './guide.js?v=965e9d0b60';
-import { fill } from './heart.js?v=965e9d0b60';
-import { heartTextures } from './heartform.js?v=965e9d0b60';
-import { createPast } from './past.js?v=965e9d0b60';
-import { body, brush, clamp, drag, draw, fall, grab, inherit, learn, loose, release, repel, scatter, settle, shove, step } from './motion.js?v=965e9d0b60';
+import * as S from './shaders.js?v=4eb47e3890';
+import { program, target as surface } from './gl.js?v=4eb47e3890';
+import { clockFace } from './clock.js?v=4eb47e3890';
+import { guide } from './guide.js?v=4eb47e3890';
+import { fill } from './heart.js?v=4eb47e3890';
+import { heartTextures } from './heartform.js?v=4eb47e3890';
+import { createPast } from './past.js?v=4eb47e3890';
+import { body, brush, clamp, drag, draw, fall, grab, inherit, learn, loose, release, repel, scatter, settle, shove, step } from './motion.js?v=4eb47e3890';
 
 // Each palette has two flames, from the cool edge to the hot core: the first and second fire use one each, and
 // the hearts burn with both. In Lesbian they are the two halves of the seven-stripe flag.
@@ -213,7 +213,7 @@ export async function createScene({ calm }) {
       el.type = 'button'; el.className = main ? 'heart great' : 'heart';
       el.style.cssText = `left:${x}px;top:${y}px;width:${size}px;height:${size}px`;
       // Held still it takes off, moved it is dragged. Letting go after either isn't a click.
-      el.addEventListener('pointerdown', (e) => { if (h.held) return; el.setPointerCapture(e.pointerId); grab(h, e, h.free ? h : { x: h.ox, y: h.oy }); takeOff(h, e.pointerId); });
+      el.addEventListener('pointerdown', (e) => { if (h.held) return; el.setPointerCapture(e.pointerId); grab(h, e, h.free ? h : { x: h.ox, y: h.oy }, e.clientX - h.x - h.ox, e.clientY - h.y - h.oy, h.size); takeOff(h, e.pointerId); });
       el.addEventListener('click', (e) => { if (calm.matches || !e.detail || !(h.dragged || h.used)) touch(h, e); });
       // A key held down does what a held pointer does, so it only counts as a click when it is let go without having done so.
       const isKey = (e) => e.key === 'Enter' || e.key === ' ';
@@ -358,7 +358,7 @@ export async function createScene({ calm }) {
     const middle = { x: W / 2, y: H * 0.46 }, wide = W * 0.35, high = H * 0.3;
     if (!flight.lead) {
       const h = flight.heart;
-      Object.assign(flight, { lead: h, from: { x: h.x, y: h.y }, turn: Math.atan2((h.y - middle.y) / high, (h.x - middle.x) / wide), way: Math.random() < 0.5 ? 1 : -1, well: { on: true, t: 0, now: 0 } });
+      h.grip = null; Object.assign(flight, { lead: h, from: { x: h.x, y: h.y }, turn: Math.atan2((h.y - middle.y) / high, (h.x - middle.x) / wide), way: Math.random() < 0.5 ? 1 : -1, well: { on: true, t: 0, now: 0 } });
       wells.push({ to: h, t: 0, now: 0, chase: flight.well }); learn('fly');
     }
     flight.t += dt; flight.turn += dt * 1.25 * flight.way * step(flight.t / 1.2);

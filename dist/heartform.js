@@ -1,6 +1,6 @@
 // Builds the heart's textures: its outline and glyph, and its soft glow.
-import { HEART, SIGN, SIGN_BOX } from './heart.js?v=965e9d0b60';
-import { HEART_ROOM } from './shaders.js?v=965e9d0b60';
+import { HEART, SIGN, SIGN_BOX } from './heart.js?v=4eb47e3890';
+import { HEART_ROOM } from './shaders.js?v=4eb47e3890';
 
 function paint(size, draw) {
   const c = document.createElement('canvas'); c.width = c.height = size;

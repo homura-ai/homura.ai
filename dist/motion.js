@@ -33,8 +33,10 @@ export function brush(h, mx, my, x, y, size, dt, edge = 0.8) {
 // different: it hangs like a pendulum, so with enough speed it goes over the top and round, then sways upright.
 // Picking a heart up, moving it and letting go, each by one pointer (from.id). `at` is where it is, in the terms it moves in: a free heart's place, or how
 // far a tied one is from its own.
-export function grab(h, e, at) {
+// (dx, dy) is from the heart's middle to the pointer: it is held at that very point of the heart, however it turns.
+export function grab(h, e, at, dx, dy, size) {
   h.held = true; h.dragged = h.used = false; h.from = { id: e.pointerId, x: e.clientX, y: e.clientY, atX: at.x, atY: at.y };
+  const c = Math.cos(h.turn), n = Math.sin(h.turn); h.grip = { dx, dy, x: dx * c + dy * n, y: dy * c - dx * n, inertia: 0.12 * size * size };
 }
 export function drag(h, e) {
   const x = e.clientX - h.from.x, y = e.clientY - h.from.y;
@@ -53,7 +55,12 @@ export function settle(h, dt) {
   if (h.pushes.length) h.pushes = h.pushes.filter((p) => p.t < 0.14);
   if (h.drag) {
     const x = h.free ? 'x' : 'ox', y = h.free ? 'y' : 'oy';
-    h.vx += ((h.drag.x - h[x]) * 260 - h.vx * 32) * dt; h.vy += ((h.drag.y - h[y]) * 260 - h.vy * 32) * dt; h[x] += h.vx * dt; h[y] += h.vy * dt;
+    // The hand pulls at the point it holds, `rx, ry` from the centre of mass, just hard enough to bring that point along. Off
+    // the centre this also turns the heart, more the further out it is held, so the rest of it trails and swings behind.
+    const { grip } = h, c = Math.cos(h.turn), n = Math.sin(h.turn), rx = grip ? grip.x * c - grip.y * n : 0, ry = grip ? grip.x * n + grip.y * c : 0;
+    let ax = (h.drag.x + (grip?.dx ?? 0) - h[x] - rx) * 260 - (h.vx - h.turnV * ry) * 32, ay = (h.drag.y + (grip?.dy ?? 0) - h[y] - ry) * 260 - (h.vy + h.turnV * rx) * 32;
+    if (grip) { const twist = (rx * ay - ry * ax) / (grip.inertia + rx * rx + ry * ry); ax += ry * twist; ay -= rx * twist; h.turnV += (twist - h.turnV * 2.5) * dt; } // and the hand's grip slows its swinging
+    h.vx += ax * dt; h.vy += ay * dt; h[x] += h.vx * dt; h[y] += h.vy * dt;
   } else if (h.free) { const air = AIR + Math.hypot(h.vx, h.vy) / (h.size * 9); h.vx += (h.ax - h.vx * air) * dt; h.vy += (h.ay - h.vy * air) * dt; h.x += h.vx * dt; h.y += h.vy * dt; }
   else { h.vx += (-h.ox * 8 - h.vx * 5.7 + (h.ax ?? 0)) * dt; h.vy += (-h.oy * 8 - h.vy * 5.7 + (h.ay ?? 0)) * dt; h.ox += h.vx * dt; h.oy += h.vy * dt; }
   const drag = 0.3 + 0.45 * (1 + Math.cos(h.turn)) * Math.exp(-((h.turnV / 0.9) ** 2)); // more when slow and nearly upright, so it comes to rest

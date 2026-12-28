@@ -1,6 +1,6 @@
-import { BACK, tips } from './guide.js?v=965e9d0b60';
-import { fill } from './heart.js?v=965e9d0b60';
-import { brush, drag, draw, grab, inherit, loose, listeners, release, settle, done } from './motion.js?v=965e9d0b60';
+import { BACK, tips } from './guide.js?v=4eb47e3890';
+import { fill } from './heart.js?v=4eb47e3890';
+import { brush, drag, draw, grab, inherit, loose, listeners, release, settle, done } from './motion.js?v=4eb47e3890';
 
 const $ = (id) => document.getElementById(id);
 const body = document.body, toast = $('toast');
@@ -16,7 +16,7 @@ try {
 
 // If the fire can't be loaded, the links between the pages go back to being plain links, which load everything afresh.
 let stuck = false;
-const load = () => (loading ??= import('./fire.js?v=965e9d0b60').then((m) => m.createScene({ calm })).then((s) => (scene = s)).catch((e) => { stuck = true; throw e; }));
+const load = () => (loading ??= import('./fire.js?v=4eb47e3890').then((m) => m.createScene({ calm })).then((s) => (scene = s)).catch((e) => { stuck = true; throw e; }));
 
 // The page's title and description, for the address bar, bookmarks and sharing.
 function describe(view) {
@@ -86,7 +86,7 @@ for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) addEventLi
 addEventListener('blur', () => release(home));
 document.addEventListener('visibilitychange', () => release(home));
 $('gate').addEventListener('contextmenu', (e) => { if (e.pointerType !== 'mouse') e.preventDefault(); }); // a long press holds the heart
-$('gate').addEventListener('pointerdown', (e) => { if (calm.matches || home.held) return; $('gate').setPointerCapture(e.pointerId); grab(home, e, { x: home.ox, y: home.oy }); const b = $('gate').getBoundingClientRect(); draw(home, b.x + b.width / 2 - e.clientX, b.y + b.height / 2 - e.clientY, b.width); wake(); });
+$('gate').addEventListener('pointerdown', (e) => { if (calm.matches || home.held) return; $('gate').setPointerCapture(e.pointerId); const b = $('gate').getBoundingClientRect(); grab(home, e, { x: home.ox, y: home.oy }, e.clientX - b.x - b.width / 2 - home.ox, e.clientY - b.y - b.height / 2 - home.oy, b.width); draw(home, b.x + b.width / 2 - e.clientX, b.y + b.height / 2 - e.clientY, b.width); wake(); });
 
 calm.addEventListener('change', () => { Object.assign(home, loose()); art.style.transform = felt.style.transform = ''; });
 
