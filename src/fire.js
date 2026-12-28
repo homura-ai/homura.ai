@@ -6,7 +6,7 @@ import { guide } from './guide.js';
 import { fill } from './heart.js';
 import { heartTextures } from './heartform.js';
 import { createPast } from './past.js';
-import { body, brush, clamp, drag, draw, fall, grab, inherit, learn, loose, release, repel, scatter, settle, shove, step } from './motion.js';
+import { body, brush, clamp, drag, draw, fall, grab, inherit, loose, release, repel, scatter, settle, shove, step } from './motion.js';
 
 // Each palette has two flames, from the cool edge to the hot core: the first and second fire use one each, and
 // the hearts burn with both. In Lesbian they are the two halves of the seven-stripe flag.
@@ -225,7 +225,7 @@ export async function createScene({ calm }) {
     }
     const fresh = !old.size;
     field = { W, H, gap, reach: Math.max(gap * 1.6, big * 0.5 + gap * 0.7), core: (big + pip) * 0.46, box: [0, W > 600 ? 0 : Math.min(112, H * 0.2), W, H], words: [...room.querySelectorAll('#ways a, nav button')].map((el) => { const r = el.getBoundingClientRect(); return body(r.x + r.width / 2, r.y + r.height / 2, r.width / 2 - 12, r.height / 2 - 10, pip * 0.5 + 62); }), pip };
-    if (fresh) scatter(...free()); // done before they are seen
+    if (fresh) scatter(calm.matches, ...free());
     for (const h of hearts) h.d = Math.hypot(h.x - W / 2, h.y - H / 2);
     kin = [...hearts];
     // Tab order runs from the great heart outwards.
@@ -253,7 +253,7 @@ export async function createScene({ calm }) {
   const label = (h) => h.el.setAttribute('aria-label', `${h.main ? 'The great heart' : 'A heart'}${h.lit ? ', burning' : ''}`);
   function touch(h, e) {
     if (h.main && frozen.on) { frozen.on = false; return; }
-    h.tapped = time; learn('heart');
+    h.tapped = time;
     if (!calm.matches) draw(h, e.detail ? h.x - e.clientX : 0, e.detail ? h.y - e.clientY : 0, h.size);
     attract(h);
     erupt(h.x + h.ox, h.y + h.oy, 2, h.main ? 1 : 0.55);
@@ -283,7 +283,6 @@ export async function createScene({ calm }) {
       // Hearts moved by hand meanwhile glide back to where they were, and what was set going meanwhile never happens.
       const [a] = past.at(time); kin.forEach((h, i) => { h.pushes = []; h.offX = h.x - a.hearts[i * n] * W; h.offY = h.y - a.hearts[i * n + 1] * H; });
       gl.bindVertexArray(flat); gl.disable(gl.BLEND); run(P.blend, T.back, { a: T.heat[0], b: T.heat[0], k: 0 }); frozen.fresh = 0; frozen.speed = 1.4;
-      learn('back');
     }
     // It goes back faster and faster, as the recording gets rougher.
     frozen.speed *= Math.exp(clamp(Math.log(past.pace(time) / frozen.speed), -2 * real, 1.2 * real));
@@ -322,7 +321,6 @@ export async function createScene({ calm }) {
     for (const h of hearts) h.loose = h.lapse = 1; hole.vx = hole.vy = 0;
     if (hole.on && hole.wait > 0) { hole.wait -= dt; return; }
     hole.k = clamp(hole.k + (hole.on ? dt / 1.1 : -dt / 0.35)); hole.now = step(hole.k); if (!hole.k) return;
-    if (hole.on) learn('hole');
     const follow = hole.on ? 1 - Math.exp(-dt * 9) : 0, dx = (hole.toX - hole.x) * follow, dy = (hole.toY - hole.y) * follow; hole.x += dx; hole.y += dy; if (dt) { hole.vx = dx / dt; hole.vy = dy / dt; }
     const reach = Math.hypot(W, H) * 0.3, size = holeSize() * hole.now + 1e-3;
     for (const h of hearts) {
@@ -354,13 +352,13 @@ export async function createScene({ calm }) {
     for (const w of wells) if (w.chase) { const c = w.chase; c.t = clamp(c.t + (c.on ? dt : -dt) / 0.8); c.now = step(c.t); }
     if (!flight || (flight.wait -= dt) > 0) return;
     flight.heart.used = true;
-    if (flight.heart.main) { if (frozen.on) { frozen.back = true; frozen.by = flight.id; } else frozen.on = true; flight = null; learn('stop'); return; }
+    if (flight.heart.main) { if (frozen.on) { frozen.back = true; frozen.by = flight.id; } else frozen.on = true; flight = null; return; }
     if (frozen.on) return;
     const middle = { x: W / 2, y: H * 0.46 }, wide = W * 0.35, high = H * 0.3;
     if (!flight.lead) {
       const h = flight.heart;
       h.grip = null; Object.assign(flight, { lead: h, from: { x: h.x, y: h.y }, turn: Math.atan2((h.y - middle.y) / high, (h.x - middle.x) / wide), way: Math.random() < 0.5 ? 1 : -1, well: { on: true, t: 0, now: 0 } });
-      wells.push({ to: h, t: 0, now: 0, chase: flight.well }); learn('fly');
+      wells.push({ to: h, t: 0, now: 0, chase: flight.well });
     }
     flight.t += dt; flight.turn += dt * 1.25 * flight.way * step(flight.t / 1.2);
     // Laps that swing wide and narrow, never quite the same twice.
@@ -377,7 +375,7 @@ export async function createScene({ calm }) {
   }
   // Only a click on the fire feeds it: the whole of it leaps up, then settles higher than before.
   function stoke(x, y) {
-    learn('fire'); attract({ x, y, ox: 0, oy: 0 });
+    attract({ x, y, ox: 0, oy: 0 });
     erupt(x, y, Math.random() < 0.5 ? 0 : 1);
     target = Math.min(TOP, target + 0.075);
     rises.push({ by: 0.17, t: 0 }, { by: -0.17, t: -0.45 });
@@ -406,7 +404,6 @@ export async function createScene({ calm }) {
     const ease = 1 - Math.exp(-tick * 20);
     mouse.vx = mix(mouse.vx, (mouse.x - mouse.px) / tick, ease); mouse.vy = mix(mouse.vy, (mouse.y - mouse.py) / tick, ease);
     mouse.px = mouse.x; mouse.py = mouse.y;
-    if (place === 'enter' && mouse.on && mouse.y > H * (1 - level * 0.7) && Math.abs(mouse.vx) > W * 0.3) learn('sweep');
     windV += ((clamp(mouse.vx / 900, -2.2, 2.2) - wind) * 26 - windV * 6) * dt; wind += windV * dt;
     mouse.seen = clamp(mouse.seen + (mouse.on ? real : -real) / 0.35); mouse.glow = step(mouse.seen);
     mood += (Math.max(target, START) - mood) * (1 - Math.exp(-dt * 0.8));
@@ -692,7 +689,7 @@ export async function createScene({ calm }) {
   // Flames wander outside the feed button, and clicking them counts too.
   addEventListener('blur', () => letGo());
   room.addEventListener('pointerdown', (e) => { if (e.target === room) openHole(e); });
-  room.addEventListener('click', (e) => { if (e.target !== room || hole.burst) return; const x = e.clientX, y = e.clientY; if (burningAt(x, y)) stoke(x, y); else { attract({ x, y, ox: 0, oy: 0 }); learn('dark'); } });
+  room.addEventListener('click', (e) => { if (e.target !== room || hole.burst) return; const x = e.clientX, y = e.clientY; if (burningAt(x, y)) stoke(x, y); else { attract({ x, y, ox: 0, oy: 0 }); } });
   document.addEventListener('visibilitychange', () => { letGo(); forgive(); spin(); });
   addEventListener('resize', () => {
     if (place === 'home') { if (raf) resize(); return; }
@@ -797,8 +794,6 @@ export async function createScene({ calm }) {
   if (!gl) chill(NEVER);
   return {
     get cold() { return !alive(); },
-    get stopped() { return frozen.on; },
-    get heartLit() { return !!hearts[0]?.lit; },
     get great() { return hearts[0]; },
     get spot() { return spotOf(hearts[0]); }, // where it is drawn
     // The fire page. From the home page it takes over that page's heart: its place, movement and brightness.
