@@ -326,7 +326,7 @@ export async function createScene({ calm }) {
       if (h.free) { const d = Math.hypot(hole.x - dx - h.x, hole.y - dy - h.y); h.lapse = Math.max(0, 1 - size / d); h.x += dx * (1 - h.lapse); h.y += dy * (1 - h.lapse); h.lost += dt * (1 - h.lapse); }
       const x = hole.x - h.x - h.ox, y = hole.y - h.y - h.oy, d = Math.hypot(x, y) || 1, near = hole.now * (h.free ? 1 : 0.12), grip = Math.exp(-((d / (3.5 * size)) ** 2));
       h.loose = 1 - hole.now * grip;
-      const pull = near * (7.5 * reach * (d / reach) / (0.12 + (d / reach) ** 2) ** 0.75 + 14 * reach * grip), round = near * 8.5 * reach * Math.exp(-0.5 * (d / reach) ** 2) * (1 - grip); // too close to circle, it plunges
+      const pull = near * (2.6 * reach * (d / reach) / (0.12 + (d / reach) ** 2) ** 0.75 + 7 * reach * grip), round = near * 3 * reach * Math.exp(-0.5 * (d / reach) ** 2) * (1 - grip); // too close to circle, it plunges
       h.ax += (x / d) * pull - (y / d) * round; h.ay += (y / d) * pull + (x / d) * round;
     }
   }
@@ -457,7 +457,7 @@ export async function createScene({ calm }) {
       p.age += dt; const swirl = Math.sin(p.y * 0.021 + p.seed) + Math.sin(p.y * 0.009 - time * 1.7 + p.seed * 2);
       p.vx += (swirl * 130 + wind * 90 - p.vx * 1.3) * dt; p.vy += (-150 - p.vy) * 0.8 * dt;
       if (hole.now) {
-        const x = hole.x - p.x, y = hole.y - p.y, size = holeSize() * hole.now + 1e-3, d = Math.hypot(x, y) + 1, pull = (hole.now * 5200 * unit() * size) / (d + size);
+        const x = hole.x - p.x, y = hole.y - p.y, size = holeSize() * hole.now + 1e-3, d = Math.hypot(x, y) + 1, pull = (hole.now * 2400 * unit() * size) / (d + size);
         p.vx += ((x - y * 0.7) / d) * pull * dt; p.vy += ((y + x * 0.7) / d) * pull * dt; if (d < size * 1.2) p.age = p.dur;
       }
       p.x += p.vx * dt; p.y += p.vy * dt;

@@ -170,14 +170,14 @@ void main() {
   vec2 d = p - u_hand.xy; u = mix(u, u_hand.zw, exp(-dot(d, d) * 900.) * min(1., length(u_hand.zw) * 1.5) * .5);
   d = p - u_blast.xy; float r = length(d) + 1e-3;
   u += d / r * u_blast.z * sm(u_blast.w, 0., r) * u_dt;
-  d = u_hole.xy - p; r = length(d) + .04; u += u_hole.w * u_dt * (d * 1.1 + vec2(-d.y, d.x) * .4) / (r * r) * sm(1.3, .1, r) * 2.2; // in, and round and round
+  d = u_hole.xy - p; r = length(d) + .04; u += u_hole.w * u_dt * (d * 1.1 + vec2(-d.y, d.x) * .4) / (r * r) * sm(1.3, .1, r) * 1.1; // in, and round and round
   u *= exp(-u_dt * 2.1);
   o = vec4(clamp(u, -3., 3.), 0., 1.);
 }`;
 export const DIVERGE = `${HEAD}
 uniform sampler2D u_vel, u_heat; uniform vec2 u_px; uniform float u_aspect; uniform vec4 u_hole;
 // Fire draws air in, which pinches its tongues to points. The hole swallows air, so all the air around streams towards it.
-void main() { vec4 h = texture(u_heat, v); vec2 d = (vec2(v.x * u_aspect, v.y) - u_hole.xy) / (u_hole.z + 1e-4); o = vec4(170. * u_hole.w * exp(-dot(d, d)) * u_px.y + (min(h.x + h.y + h.w * .2, 1.) - .9 * min(h.z, 1.)) * 1.5 * u_px.y + .5 * (texture(u_vel, v + vec2(u_px.x, 0.)).x - texture(u_vel, v - vec2(u_px.x, 0.)).x + texture(u_vel, v + vec2(0., u_px.y)).y - texture(u_vel, v - vec2(0., u_px.y)).y)); }`;
+void main() { vec4 h = texture(u_heat, v); vec2 d = (vec2(v.x * u_aspect, v.y) - u_hole.xy) / (u_hole.z + 1e-4); o = vec4(80. * u_hole.w * exp(-dot(d, d)) * u_px.y + (min(h.x + h.y + h.w * .2, 1.) - .9 * min(h.z, 1.)) * 1.5 * u_px.y + .5 * (texture(u_vel, v + vec2(u_px.x, 0.)).x - texture(u_vel, v - vec2(u_px.x, 0.)).x + texture(u_vel, v + vec2(0., u_px.y)).y - texture(u_vel, v - vec2(0., u_px.y)).y)); }`;
 export const JACOBI = `${HEAD}
 uniform sampler2D u_p, u_div; uniform vec2 u_px;
 void main() {
