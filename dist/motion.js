@@ -47,7 +47,8 @@ export const release = (h) => { h.held = false; h.drag = null; }; // it keeps it
 // How much the air slows a free heart: the share of its speed it loses in a second when slow. A fast one also makes
 // turbulence, which takes more the faster it is.
 const AIR = 0.5;
-export function settle(h, dt) {
+// real is the time that passed for the visitor, if the step is held shorter than that.
+export function settle(h, dt, real = dt) {
   for (const p of h.pushes) {
     const part = step((p.t + dt) / 0.14) - step(p.t / 0.14); p.t += dt;
     h.vx += p.x * part; h.vy += p.y * part; h.turnV += p.turn * part; h.swellV += p.swell * part;
@@ -55,16 +56,24 @@ export function settle(h, dt) {
   if (h.pushes.length) h.pushes = h.pushes.filter((p) => p.t < 0.14);
   if (h.drag) {
     const x = h.free ? 'x' : 'ox', y = h.free ? 'y' : 'oy';
-    // The hand pulls at the point it holds, `rx, ry` from the centre of mass, just hard enough to bring that point along. Off
-    // the centre this also turns the heart, more the further out it is held, so the rest of it trails and swings behind.
-    const { grip } = h, c = Math.cos(h.turn), n = Math.sin(h.turn), rx = grip ? grip.x * c - grip.y * n : 0, ry = grip ? grip.x * n + grip.y * c : 0;
-    let ax = (h.drag.x + (grip?.dx ?? 0) - h[x] - rx) * 260 - (h.vx - h.turnV * ry) * 32, ay = (h.drag.y + (grip?.dy ?? 0) - h[y] - ry) * 260 - (h.vy + h.turnV * rx) * 32;
-    if (grip) { const twist = (rx * ay - ry * ax) / (grip.inertia + rx * rx + ry * ry); ax += ry * twist; ay -= rx * twist; h.turnV += (twist - h.turnV * 2.5) * dt; } // and the hand's grip slows its swinging
-    h.vx += ax * dt; h.vy += ay * dt; h[x] += h.vx * dt; h[y] += h.vy * dt;
+    const { grip } = h;
+    if (grip) {
+      // The hand is infinitely strong: the point it holds is always exactly at the pointer. Only the turning is left to
+      // physics. As the held point speeds up or slows down, the heart's own mass lags behind and swings about it, more the
+      // further out it is held. (rx, ry) is from the centre of mass to the held point.
+      const px = h.drag.x + grip.dx, py = h.drag.y + grip.dy, arm = () => { const c = Math.cos(h.turn), n = Math.sin(h.turn); return [grip.x * c - grip.y * n, grip.x * n + grip.y * c]; };
+      let [rx, ry] = arm();
+      if (!grip.on) Object.assign(grip, { on: true, px, py, vx: h.vx - h.turnV * ry, vy: h.vy + h.turnV * rx });
+      const soon = 1 - Math.exp(-real / 0.03), dvx = ((px - grip.px) / real - grip.vx) * soon, dvy = ((py - grip.py) / real - grip.vy) * soon; // evens out the pointer's uneven steps
+      grip.px = px; grip.py = py; grip.vx += dvx; grip.vy += dvy;
+      h.turnV += (rx * dvy - ry * dvx) / (grip.inertia + rx * rx + ry * ry) - h.turnV * 2.5 * dt; // its swinging slows in the hand
+      h.hold = () => { [rx, ry] = arm(); h[x] = px - rx; h[y] = py - ry; h.vx = grip.vx + h.turnV * ry; h.vy = grip.vy - h.turnV * rx; };
+    } else { h.vx += ((h.drag.x - h[x]) * 260 - h.vx * 32) * dt; h.vy += ((h.drag.y - h[y]) * 260 - h.vy * 32) * dt; h[x] += h.vx * dt; h[y] += h.vy * dt; }
   } else if (h.free) { const air = AIR + Math.hypot(h.vx, h.vy) / (h.size * 9); h.vx += (h.ax - h.vx * air) * dt; h.vy += (h.ay - h.vy * air) * dt; h.x += h.vx * dt; h.y += h.vy * dt; }
   else { h.vx += (-h.ox * 8 - h.vx * 5.7 + (h.ax ?? 0)) * dt; h.vy += (-h.oy * 8 - h.vy * 5.7 + (h.ay ?? 0)) * dt; h.ox += h.vx * dt; h.oy += h.vy * dt; }
   const drag = 0.3 + 0.45 * (1 + Math.cos(h.turn)) * Math.exp(-((h.turnV / 0.9) ** 2)); // more when slow and nearly upright, so it comes to rest
   h.turnV += (-Math.sin(h.turn) * 1.1 - h.turnV * drag) * dt; h.turn += h.turnV * dt; h.turn -= TAU * Math.round(h.turn / TAU);
+  if (h.hold) { h.hold(); h.hold = null; } // once it has turned
   h.wound += h.turnV * dt; if (Math.abs(h.wound) >= TAU) { h.wound = 0; learn('spin'); }
   h.swellV += (-h.swell * 30 - h.swellV * 11) * dt; h.swell += h.swellV * dt;
 }

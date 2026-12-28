@@ -177,7 +177,7 @@ export async function createScene({ calm }) {
   let passing = null; // the change between pages: { dir, t, box, done }
   // Where a heart is drawn. Between pages the great heart glides from the home page's heart to its place here.
   function spotOf(h) {
-    const bob = calm.matches || h.main ? 0 : Math.sin(time * 0.9 + h.seed * TAU) * h.size * 0.035;
+    const bob = calm.matches || h.main ? 0 : Math.sin(time * 0.9 + h.seed * TAU) * h.size * 0.035 * (1 - step(h.steady));
     const k = passing && h.main ? 1 - passing.t : 0;
     return [h.x + h.ox + (k && (passing.box.x - h.x) * k), h.y + h.oy + bob + (k && (passing.box.y - h.y) * k)];
   }
@@ -201,7 +201,7 @@ export async function createScene({ calm }) {
     pen.textContent = ''; hearts = [];
     for (let key = 0; key <= SMALL; key++) {
       const main = !key, x = W / 2, y = H / 2, el = document.createElement('button'), size = main ? big : pip;
-      const h = { key, main, x, y, d: 0, size, el, seed: rand(key * 17 + 3), born: time, lit: false, fire: 0, ...loose(), extra: 0, kick: 0, tapped: -9, burn: 0, warm: 0, rate: 1, lost: 0, fuel: 0, fade: 0.6, touched: 0, led: 0, star: 0, loose: 1, lapse: 1, gustX: 0, gustY: 0, airX: 0, airY: 0, offX: 0, offY: 0, resting: 0 };
+      const h = { key, main, x, y, d: 0, size, el, seed: rand(key * 17 + 3), born: time, lit: false, fire: 0, ...loose(), extra: 0, kick: 0, tapped: -9, burn: 0, warm: 0, rate: 1, lost: 0, fuel: 0, fade: 0.6, touched: 0, led: 0, star: 0, steady: 0, loose: 1, lapse: 1, gustX: 0, gustY: 0, airX: 0, airY: 0, offX: 0, offY: 0, resting: 0 };
       const was = old.get(key);
       h.free = !main; h.atX = x; h.atY = y; h.dx = h.dy = 0; // free, its x and y move; its button was made at atX, atY
       if (was) {
@@ -449,7 +449,7 @@ export async function createScene({ calm }) {
       // rest, which dim.
       h.led = clamp(h.led + (flight?.lead === h ? real : -real) / 0.6); h.star = step(h.led); h.fire = 1 - (1 - step(h.burn)) * (1 - h.star);
       if (h.star && Math.random() < dt * 45 * h.star) ember(h.x + (Math.random() - 0.5) * h.size * 0.7, h.y + (Math.random() - 0.5) * h.size * 0.7, 2, h.vx * 0.15 + (Math.random() - 0.5) * 90, h.vy * 0.15 + (Math.random() - 0.5) * 90);
-      settle(h, tick * (h.drag ? 1 : h.rate * h.lapse)); // time stopped or not, a heart can be moved by hand
+      settle(h, tick * (h.drag ? 1 : h.rate * h.lapse), Math.max(0.004, real)); h.steady = clamp(h.steady + (h.drag ? real : -real) / 0.3); // time stopped or not, a heart can be moved by hand
       // Its button goes where it goes.
       if (Math.hypot(h.x + h.ox - h.atX - h.dx, h.y + h.oy - h.atY - h.dy) > 0.4) { h.dx = h.x + h.ox - h.atX; h.dy = h.y + h.oy - h.atY; h.el.style.translate = `${h.dx.toFixed(1)}px ${h.dy.toFixed(1)}px`; }
       if (h.main) { const pose = `translate(-50%, -50%) rotate(${h.turn.toFixed(3)}rad) scale(${(1 + h.swell).toFixed(3)})`; if (pose !== h.pose) h.el.style.transform = h.pose = pose; } // its outline turns too

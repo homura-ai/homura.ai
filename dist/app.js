@@ -1,6 +1,6 @@
-import { BACK, tips } from './guide.js?v=4eb47e3890';
-import { fill } from './heart.js?v=4eb47e3890';
-import { brush, drag, draw, grab, inherit, loose, listeners, release, settle, done } from './motion.js?v=4eb47e3890';
+import { BACK, tips } from './guide.js?v=ede3b2406f';
+import { fill } from './heart.js?v=ede3b2406f';
+import { brush, drag, draw, grab, inherit, loose, listeners, release, settle, done } from './motion.js?v=ede3b2406f';
 
 const $ = (id) => document.getElementById(id);
 const body = document.body, toast = $('toast');
@@ -16,7 +16,7 @@ try {
 
 // If the fire can't be loaded, the links between the pages go back to being plain links, which load everything afresh.
 let stuck = false;
-const load = () => (loading ??= import('./fire.js?v=4eb47e3890').then((m) => m.createScene({ calm })).then((s) => (scene = s)).catch((e) => { stuck = true; throw e; }));
+const load = () => (loading ??= import('./fire.js?v=ede3b2406f').then((m) => m.createScene({ calm })).then((s) => (scene = s)).catch((e) => { stuck = true; throw e; }));
 
 // The page's title and description, for the address bar, bookmarks and sharing.
 function describe(view) {
@@ -68,7 +68,7 @@ async function go(view, push = true) {
 const home = loose(), art = $('gate').firstElementChild, felt = art.nextElementSibling; // drawn, and where it can be touched
 let frame = 0, then = 0;
 function sway(now) {
-  settle(home, Math.min(1 / 30, (now - then) / 1000)); then = now;
+  settle(home, Math.min(1 / 30, (now - then) / 1000), Math.max(0.004, (now - then) / 1000)); then = now;
   art.style.transform = felt.style.transform = `translate(${home.ox}px, ${home.oy}px) rotate(${home.turn}rad) scale(${1 + home.swell})`;
   const still = !home.pushes.length && ['ox', 'oy', 'vx', 'vy', 'turn', 'turnV', 'swell', 'swellV'].every((k) => Math.abs(home[k]) < 0.0005);
   frame = still ? 0 : requestAnimationFrame(sway);

@@ -68,7 +68,7 @@ async function go(view, push = true) {
 const home = loose(), art = $('gate').firstElementChild, felt = art.nextElementSibling; // drawn, and where it can be touched
 let frame = 0, then = 0;
 function sway(now) {
-  settle(home, Math.min(1 / 30, (now - then) / 1000)); then = now;
+  settle(home, Math.min(1 / 30, (now - then) / 1000), Math.max(0.004, (now - then) / 1000)); then = now;
   art.style.transform = felt.style.transform = `translate(${home.ox}px, ${home.oy}px) rotate(${home.turn}rad) scale(${1 + home.swell})`;
   const still = !home.pushes.length && ['ox', 'oy', 'vx', 'vy', 'turn', 'turnV', 'swell', 'swellV'].every((k) => Math.abs(home[k]) < 0.0005);
   frame = still ? 0 : requestAnimationFrame(sway);
