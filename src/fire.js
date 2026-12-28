@@ -1,10 +1,11 @@
 // The fire: a fluid simulation. Heat rises, curls and cools, passing through the hearts, which it can light.
 import * as S from './shaders.js';
-import { program, target as surface } from './gl.js';
+import { begin, program, target as surface } from './gl.js';
+import { forge } from './forge.js';
 import { clockFace } from './clock.js';
 import { guide } from './guide.js';
 import { fill } from './heart.js';
-import { heartTextures } from './heartform.js';
+import { heartPixels, heartTextures } from './heartform.js';
 import { createPast } from './past.js';
 import { body, brush, clamp, drag, draw, fall, grab, inherit, loose, release, repel, scatter, settle, shove, step } from './motion.js';
 
@@ -56,9 +57,9 @@ const rgb = (h) => [1, 3, 5].map((i) => (parseInt(h.slice(i, i + 2), 16) / 255) 
 // tools/bake-heart.mjs saves them.
 export async function bakeHeart(size) {
   const c = document.createElement('canvas'); c.width = c.height = size;
-  const gl = c.getContext('webgl2', { preserveDrawingBuffer: true, antialias: false }), t = heartTextures(gl), px = new Uint8Array(size * size * 4);
+  const gl = c.getContext('webgl2', { preserveDrawingBuffer: true, antialias: false }), t = heartTextures(gl, heartPixels()), px = new Uint8Array(size * size * 4);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, size, size); gl.bindVertexArray(gl.createVertexArray());
-  program(gl, S.QUAD_VS, S.HEART_FS).set({ ...t, res: [size, size], box: [size / 2, size / 2, size, size], turn: 0, n: 1, m: 1, turned: 0, many: 0, glyph: 1, lit: 0, beat: 0, solid: 0, clear: 0, rest: [0, 0, 0] });
+  program(gl, begin(gl, S.QUAD_VS, S.HEART_FS)).set({ ...t, res: [size, size], box: [size / 2, size / 2, size, size], turn: 0, n: 1, m: 1, turned: 0, many: 0, glyph: 1, lit: 0, beat: 0, solid: 0, clear: 0, rest: [0, 0, 0] });
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   gl.readPixels(0, 0, size, size, gl.RGBA, gl.UNSIGNED_BYTE, px);
   // On a black heart, what is left of the brightness is the glyph.
@@ -135,11 +136,26 @@ export async function createScene({ calm }) {
   let pack, fence, past;
   let P, T, art, dial, flat, dots, dotBuf;
   const EMBERS = 420, dotData = new Float32Array(EMBERS * 5);
-  function setup() {
+  let shapes; // the heart's pictures
+  const start = () => {
     gl.getExtension('EXT_color_buffer_float'); gl.getExtension('EXT_color_buffer_half_float');
-    const pass = (fs, vs = S.SCREEN_VS) => program(gl, vs, fs);
-    P = { bed: pass(S.BED), emit: pass(S.EMIT, S.QUAD_VS), advect: pass(S.ADVECT), sharpen: pass(S.SHARPEN), force: pass(S.FORCE), diverge: pass(S.DIVERGE), jacobi: pass(S.JACOBI), project: pass(S.PROJECT), glow: pass(S.GLOW), hand: pass(S.HAND), shrink: pass(S.SHRINK), grow: pass(S.GROW), probe: pass(S.PROBE), pack: pass(S.PACK), blend: pass(S.BLEND), unpack: pass(S.UNPACK), final: pass(S.FINAL), heart: pass(S.HEART_FS, S.QUAD_VS), burn: pass(S.BURN), clock: pass(S.CLOCK, S.QUAD_VS), ember: pass(S.EMBER_FS, S.EMBER_VS) };
-    art = heartTextures(gl); dial = clockFace(gl); flat = gl.createVertexArray(); dots = gl.createVertexArray(); T = null; fence = null; past = createPast(gl, P, (...a) => { gl.bindVertexArray(flat); gl.disable(gl.BLEND); run(...a); }, matchMedia('(pointer: coarse)').matches ? 10 : 16);
+    const pass = (fs, vs = S.SCREEN_VS) => () => begin(gl, vs, fs);
+    return { bed: pass(S.BED), emit: pass(S.EMIT, S.QUAD_VS), advect: pass(S.ADVECT), sharpen: pass(S.SHARPEN), force: pass(S.FORCE), diverge: pass(S.DIVERGE), jacobi: pass(S.JACOBI), project: pass(S.PROJECT), glow: pass(S.GLOW), hand: pass(S.HAND), shrink: pass(S.SHRINK), grow: pass(S.GROW), probe: pass(S.PROBE), pack: pass(S.PACK), blend: pass(S.BLEND), unpack: pass(S.UNPACK), final: pass(S.FINAL), heart: pass(S.HEART_FS, S.QUAD_VS), burn: pass(S.BURN), clock: pass(S.CLOCK, S.QUAD_VS), ember: pass(S.EMBER_FS, S.EMBER_VS) };
+  };
+  const build = () => Object.fromEntries(Object.entries(start()).map(([k, make]) => [k, program(gl, make())]));
+  // The first time there is something moving on the page, so it is all prepared in the background or in small pieces.
+  async function gently() {
+    const pause = (ms) => new Promise((done) => setTimeout(done, ms)), making = forge('heart'), made = {};
+    const ext = gl.getExtension('KHR_parallel_shader_compile'), todo = start();
+    for (const k in todo) {
+      const begun = todo[k](); await pause(16);
+      while (ext && !gl.isContextLost() && !gl.getProgramParameter(begun.p, ext.COMPLETION_STATUS_KHR)) await pause(8);
+      made[k] = program(gl, begun); await pause(16);
+    }
+    shapes = await making; setup(made);
+  }
+  function setup(made = build()) {
+    P = made; art = heartTextures(gl, shapes ??= heartPixels()); dial = clockFace(gl); flat = gl.createVertexArray(); dots = gl.createVertexArray(); T = null; fence = null; past = createPast(gl, P, (...a) => { gl.bindVertexArray(flat); gl.disable(gl.BLEND); run(...a); }, matchMedia('(pointer: coarse)').matches ? 10 : 16);
     pack = gl.createBuffer();
     gl.bindVertexArray(dots); dotBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, dotBuf);
     gl.bufferData(gl.ARRAY_BUFFER, dotData.byteLength, gl.DYNAMIC_DRAW);
@@ -790,7 +806,7 @@ export async function createScene({ calm }) {
   const quench = () => { past?.forget(); level = levelV = asked = goal = target = 0; rises = []; embers = []; blasts = []; wells = []; flight = null; hearts = []; Object.assign(frozen, { on: false, back: false, flow: 0, k: 0, size: 0, pace: 1 }); Object.assign(hole, { on: false, k: 0, now: 0, out: null }); passing = null; pen.textContent = ''; };
   const now = () => { if (alive()) { update(0.001); simulate(0.001, time); render(); } };
 
-  try { if (gl) setup(); } catch (e) { console.error(e); gl = null; }
+  try { if (gl) await gently(); } catch (e) { console.error(e); gl = null; }
   if (!gl) chill(NEVER);
   return {
     get cold() { return !alive(); },

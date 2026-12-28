@@ -1,5 +1,5 @@
 import { fill } from './heart.js';
-import { castLight } from './light.js';
+import { forge } from './forge.js';
 import { brush, drag, draw, grab, inherit, loose, release, settle } from './motion.js';
 
 const $ = (id) => document.getElementById(id);
@@ -69,9 +69,11 @@ async function go(view, push = true) {
 
 /* ---------- The light the home page's heart casts, in the visitor's colors ---------- */
 const light = $('light').firstElementChild; let lit;
-function shine() {
+async function shine() {
   const color = getComputedStyle(document.documentElement).getPropertyValue('--heart');
-  if (color !== lit) castLight(light, lit = color);
+  if (color === lit) return;
+  const { px } = await forge('light', lit = color), size = Math.sqrt(px.length / 4); if (color !== lit) return;
+  light.width = light.height = size; light.getContext('2d').putImageData(new ImageData(px, size), 0, 0); light.classList.add('on');
 }
 const place = () => { const gate = $('gate'); if (gate.offsetWidth) for (const [k, x] of [['--x', gate.offsetLeft + gate.offsetWidth / 2], ['--y', gate.offsetTop + gate.offsetHeight / 2]]) light.style.setProperty(k, x + 'px'); };
 for (const el of $('home').children) if (el !== light.parentElement) new ResizeObserver(place).observe(el);
@@ -91,6 +93,14 @@ function sway(now) {
   frame = still ? 0 : requestAnimationFrame(sway);
 }
 const wake = () => { if (!frame && !calm.matches) { then = performance.now(); frame = requestAnimationFrame(sway); } };
+// Here its turning slows down sooner than by the fire.
+home.brake = 0.65;
+// When the site opens here, the heart drops in from above the screen, spinning. It is fast from the start, and turns at a
+// speed that leaves it no strength to hang near the top or swing far back once it no longer goes round.
+if (body.dataset.view === 'home' && !calm.matches) {
+  const gate = $('gate'); home.oy = -(gate.offsetTop + gate.offsetHeight * 1.6); home.turnV = Math.random() < 0.5 ? 25.2 : -25.2; home.vy = -2.6 * home.oy;
+  show(); wake();
+}
 let stroked = 0;
 addEventListener('pointermove', (e) => {
   if (body.dataset.view !== 'home' || body.dataset.moving) return;
@@ -128,6 +138,7 @@ for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => {
 $('ask').addEventListener('click', () => { guided = true; hush(); });
 
 if (body.dataset.view === 'enter') load().then((s) => s.start()).catch((e) => { console.error(e); say(COLD); });
-else (window.requestIdleCallback ?? setTimeout)(() => load().then((s) => { if (!busy && body.dataset.view === 'home') { s.rest(); shine(); } }).catch(() => {}));
+// The fire is prepared once the heart has fallen most of the way, or as soon as it is clicked.
+else (home.vy ? (f) => setTimeout(f, 900) : window.requestIdleCallback ?? setTimeout)(() => load().then((s) => { if (!busy && body.dataset.view === 'home') { s.rest(); shine(); } }).catch(() => {}));
 arm();
 sync();

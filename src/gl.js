@@ -1,11 +1,15 @@
 // Small WebGL2 helpers.
-export function program(gl, vs, fs) {
-  const p = gl.createProgram();
+// begin() has the browser start building a program, which it can do in the background; program() finishes it.
+export function begin(gl, vs, fs) {
+  const p = gl.createProgram(), parts = [];
   for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
-    const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(p, s);
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(s) + src.slice(0, 400));
+    const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(p, s); parts.push([s, src]);
   }
   gl.linkProgram(p);
+  return { p, parts };
+}
+export function program(gl, { p, parts }) {
+  for (const [s, src] of parts) if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(s) + src.slice(0, 400));
   const u = {}, units = {};
   let unit = 0;
   gl.useProgram(p);

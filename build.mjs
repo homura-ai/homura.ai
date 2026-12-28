@@ -13,7 +13,7 @@ cpSync(here + 'public', dist, { recursive: true });
 // different versions or keep an old answer.
 const sum = createHash('sha256'); for (const dir of ['src/', 'public/']) for (const f of readdirSync(here + dir, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => `${f.parentPath}/${f.name}`).sort()) sum.update(readFileSync(f));
 const version = '?v=' + sum.update(readFileSync(here + 'build.mjs')).digest('hex').slice(0, 10);
-for (const f of ['app.js', 'fire.js', 'shaders.js', 'gl.js', 'motion.js', 'guide.js', 'past.js', 'clock.js', 'light.js', 'heartform.js', 'heart.mjs'])
+for (const f of ['app.js', 'fire.js', 'shaders.js', 'gl.js', 'motion.js', 'guide.js', 'past.js', 'clock.js', 'light.js', 'forge.js', 'heartform.js', 'heart.mjs'])
   writeFileSync(dist + f.replace('.mjs', '.js'), readFileSync(here + 'src/' + f, 'utf8').replace(/((?:from |import\()'\.\/[\w-]+\.js)'/g, `$1${version}'`));
 
 // CSS gradients join straight segments, which leaves visible creases. smooth(kind, color, alpha) in style.css
@@ -41,6 +41,6 @@ const render = (view, preload = '') => Object.entries({ view, preload, version, 
 writeFileSync(dist + 'index.html', render('home', '<link rel="preload" href="/heart-light.webp" as="image" crossorigin>\n<link rel="preload" href="/heart-glyph.webp" as="image">\n'));
 // Opened directly, the fire page asks for everything at once instead of finding each file through the one before it.
 // The home page loads the same files itself, once it is idle.
-const ready = ['fire.js', 'shaders.js', 'gl.js', 'heartform.js', 'heart.js', 'motion.js', 'guide.js', 'past.js', 'clock.js'].map((f) => `<link rel="modulepreload" href="/${f}${version}">\n`).join('');
+const ready = ['fire.js', 'shaders.js', 'gl.js', 'heartform.js', 'heart.js', 'motion.js', 'guide.js', 'past.js', 'clock.js', 'forge.js'].map((f) => `<link rel="modulepreload" href="/${f}${version}">\n`).join('');
 // Hosts differ in which of these they serve for /enter.
 for (const f of ['enter.html', 'enter/index.html']) writeFileSync(dist + f, render('enter', ready));
