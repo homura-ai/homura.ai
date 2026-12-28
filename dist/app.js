@@ -1,7 +1,7 @@
-import { BACK, tips } from './guide.js?v=667f2bb26d';
-import { fill } from './heart.js?v=667f2bb26d';
-import { castLight } from './light.js?v=667f2bb26d';
-import { brush, drag, draw, grab, inherit, loose, listeners, release, settle, done } from './motion.js?v=667f2bb26d';
+import { BACK, tips } from './guide.js?v=6f43440287';
+import { fill } from './heart.js?v=6f43440287';
+import { castLight } from './light.js?v=6f43440287';
+import { brush, drag, draw, grab, inherit, loose, listeners, release, settle, done } from './motion.js?v=6f43440287';
 
 const $ = (id) => document.getElementById(id);
 const body = document.body, toast = $('toast');
@@ -17,7 +17,7 @@ try {
 
 // If the fire can't be loaded, the links between the pages go back to being plain links, which load everything afresh.
 let stuck = false;
-const load = () => (loading ??= import('./fire.js?v=667f2bb26d').then((m) => m.createScene({ calm })).then((s) => (scene = s)).catch((e) => { stuck = true; throw e; }));
+const load = () => (loading ??= import('./fire.js?v=6f43440287').then((m) => m.createScene({ calm })).then((s) => (scene = s)).catch((e) => { stuck = true; throw e; }));
 
 // The page's title and description, for the address bar, bookmarks and sharing.
 function describe(view) {
@@ -113,7 +113,7 @@ $('gate').addEventListener('click', (e) => { if (e.detail && !calm.matches && ho
 $('back').addEventListener('click', (e) => { if (plain(e) && !stuck) { e.preventDefault(); go('home'); } });
 addEventListener('popstate', () => stuck ? location.reload() : go(location.pathname.startsWith('/enter') ? 'enter' : 'home', false));
 
-/* ---------- Toast after 15 seconds without a click, or 10 on the home page ---------- */
+/* ---------- Toast after 15 seconds without a click, or 5 on the home page ---------- */
 const COLD = 'The fire won’t light. Check your connection and try again.';
 let idle;
 const say = (text) => { toast.textContent = text; toast.classList.add('on'); };
@@ -138,7 +138,7 @@ const wait = (ms) => new Promise((done) => (idle = setTimeout(done, ms)));
 async function arm() {
   clearTimeout(idle);
   for (let n = 0; ; n++) {
-    await wait(n || body.dataset.view !== 'home' ? 15000 : 10000);
+    await wait(n || body.dataset.view !== 'home' ? 15000 : 5000);
     const all = hints(), text = all[n % all.length];
     if (busy || !text) return;
     if (toast.classList.contains('on') && toast.textContent !== text) { toast.classList.remove('on'); await wait(850); }
