@@ -124,7 +124,7 @@ void main() {
 }`;
 // MacCormack step: advect forward, back, and correct the blur, so the flames keep their fine edges.
 export const SHARPEN = `${HEAD}${NOISE}${DRIFT}${SWELL}
-uniform sampler2D u_src, u_fwd, u_back, u_emit; uniform vec4 u_cool, u_keep; uniform float u_dt, u_level, u_time, u_mood, u_flow; uniform vec2 u_px;
+uniform sampler2D u_src, u_fwd, u_back, u_emit, u_was; uniform vec4 u_cool, u_keep; uniform float u_dt, u_level, u_time, u_mood, u_flow; uniform vec2 u_px;
 void main() {
   vec2 k = u_dt / vec2(u_aspect, 1.), at = v - k * drift(v - .5 * k * drift(v)); float dt = u_dt * lapse(v); // it burns down slower there too
   vec4 c = texture(u_fwd, v) + vec4(.3, .3, .2, .2) * (texture(u_src, v) - texture(u_back, v));
@@ -141,18 +141,20 @@ void main() {
   float gap = noise(p) * .6 + noise(p * 2.7 + 7.) * .4;
   cool *= .3 + 3.2 * gap * gap;
   c = max(c - dt * (cool * (.55 + .45 * c) + 4. * max(c - .95, 0.)), 0.);
-  vec4 fresh = texture(u_emit, v);
-  // Everything burns continuously while the air moves, so spread each source along the path travelled during this step.
-  // Otherwise fast air would leave a separate print of the source every step.
-  vec4 trail = vec4(0.); for (int i = 0; i < 12; i++) trail += texture(u_emit, mix(v, at, (float(i) + hash(gl_FragCoord.xy + u_time)) / 12.));
-  fresh = trail / 12.; o = max(c, fresh);
+  // Everything burns continuously while the air moves, so follow the air along its path through this step, heating it bit by
+  // bit from what burns there and then (u_was is the end of the last step). Two halves of a step add up to the whole, so
+  // steps leave no seams. Air that rushes past is heated less. Where the two fires meet they share their heat.
+  vec4 fresh = vec4(0.); vec2 fire = c.xy; float part = 1. - exp(-u_dt * 90. / 12.);
+  for (int i = 0; i < 12; i++) {
+    float t = (float(i) + hash(gl_FragCoord.xy + u_time)) / 12.; vec2 p = mix(at, v, t); vec4 e = mix(texture(u_was, p), texture(u_emit, p), t); fresh += e / 12.;
+    float all = fire.x + fire.y, more = all + max(e.x + e.y - all, 0.) * part; fire += max(e.xy - fire, 0.) * part; fire *= more / max(fire.x + fire.y, 1e-4);
+  }
+  o.xy = fire;
   // The hearts' and cursor's flames have no contour: they spread a little as they travel and lose a share of their
   // heat rather than a fixed amount, so they thin out forever instead of stopping, at their root as much as their tip.
   vec2 near = vec2(0.); for (int i = 0; i < 8; i++) { float w = float(i) * .7854; near += texture(u_src, at + vec2(cos(w), sin(w)) * u_px * 2.2).zw; }
   vec2 soft = mix(texture(u_fwd, v).zw, near / 8., 1. - exp(-dt * 34.));
   o.zw = soft * exp(-dt * cool.zw) + fresh.zw * (1. - exp(-dt * 13.)) * .62;
-  // Where the two fires meet they share their heat rather than adding it up.
-  o.xy *= max(c.x + c.y, fresh.x + fresh.y) / max(o.x + o.y, 1e-4);
   o *= exp(-.4 * u_dt * swelling(vec2(v.x * u_aspect, v.y)));
   o *= u_keep; // the home page has only the cursor's flame
 }`;
@@ -182,7 +184,13 @@ void main() {
   d = p - u_blast.xy; float r = length(d) + 1e-3;
   u += d / r * u_blast.z * sm(u_blast.w, 0., r) * u_dt;
   d = u_hole.xy - p; r = length(d) + .04; u += u_hole.w * u_dt * (d * 1.1 + vec2(-d.y, d.x) * .4) / (r * r) * sm(1.3, .1, r) * 1.1; // in, and round and round
-  u *= exp(-u_dt * 2.1);
+  // Nothing drives the air as a whole sideways, but little stops it either: a chance push would grow into a gale across the
+  // screen. So each height's overall wind dies down soon, and only what differs from it, the swirls, goes on.
+  float gale = 0.; for (int i = 0; i < 16; i++) gale += texture(u_vel, vec2((float(i) + .5) / 16., v.y)).x / 16.;
+  u.x -= gale * (1. - exp(-u_dt * 6.));
+  // Thin air: slow swirls lose little to its viscosity and go on for long, while fast winds are held back by their own
+  // turbulence, which grows with their speed. Without that the whole sky would end up as one gale.
+  u *= exp(-u_dt * (.21 + 1.9 * length(u)));
   o = vec4(clamp(u, -3., 3.), 0., 1.);
 }`;
 export const DIVERGE = `${HEAD}${SWELL}
@@ -415,12 +423,12 @@ void main() {
   o = vec4(ring * light, hole * scene);
 }`;
 
-// The clock (its face is in clock.js). The burning ring uncovers it on its way out and covers it on its
-// way back: u_ring is the ring's size in pixels, how far it has come and the time it wavers by. The hands and gears
+// The clock (its face is in clock.js). It unfurls clockwise from the top as u_on goes from 0 to 1, inside the
+// burning ring, which uncovers it on its way out and covers it on its way back: u_ring is the ring's size in pixels, how far it has come and the time it wavers by. The hands and gears
 // go by the fire's own time: they stand still with it, and run backwards when it does (u_back, which also warms the light).
 export const CLOCK = `${HEAD.replace('in vec2 v;', 'in vec2 v; in vec2 q;')}${NOISE}${SOFT}
 ${EDGE}
-uniform sampler2D u_face; uniform float u_time, u_back; uniform vec3 u_rest, u_ring; uniform vec2 u_res, u_at; uniform vec4 u_box;
+uniform sampler2D u_face; uniform float u_on, u_time, u_back; uniform vec3 u_rest, u_ring; uniform vec2 u_res, u_at; uniform vec4 u_box;
 const float TAU = 6.2831853;
 float face(vec2 p, float turn, int part, float blur) { float c = cos(turn), s = sin(turn); p = vec2(p.x * c - p.y * s, p.x * s + p.y * c); return textureLod(u_face, vec2(p.x, -p.y) * .5 + .5, blur)[part]; }
 float hand(vec2 p, float turn, float from, float to, float wide) {
@@ -429,11 +437,13 @@ float hand(vec2 p, float turn, float from, float to, float wide) {
 }
 void main() {
   vec2 px = v * u_res - u_at, p = px * 2. / u_box.z; float r = length(p); if (r > 1.) discard; // upright, however the heart and its ring are turned
-  float shown = within(outside(turned(px), u_ring.x, u_ring.y, u_ring.z), u_ring.x) * ease(u_ring.y / .16), fine = max(log2(length(vec2(dFdx(p.x), dFdy(p.x))) * 512.), 0.);
+  float shown = within(outside(turned(px), u_ring.x, u_ring.y, u_ring.z), u_ring.x) * ease(u_ring.y / .16), turn = atan(p.x, p.y) / TAU, drawn = sm(0., .12, u_on * 1.12 - turn - step(turn, 0.)), fine = max(log2(length(vec2(dFdx(p.x), dFdy(p.x))) * 512.), 0.);
+  p /= mix(.82, 1., u_on); // it opens out a little as it does
   float lines = 0., glow = 0., a = -u_time * .16, b = u_time * .24;
   lines = face(p, 0., 0, fine) * .95 + face(p, a, 1, fine) * .55 + face(p, b, 2, fine) * .6;
   glow = face(p, 0., 0, 4.5) + face(p, a, 1, 4.5) * .6 + face(p, b, 2, 4.5) * .6;
+  glow *= sm(1., .97, length(p));
   float hands = hand(p, u_time * TAU / 10., .5, .92, .017) + hand(p, u_time * TAU / 120., .5, .76, .026);
   vec3 c = mix(u_rest, vec3(1., .55, .8), u_back * .8);
-  o = vec4(c * (lines * 1.5 + glow * 1.1) + vec3(1., .94, 1.) * hands * 1.2, min((lines + hands) * .6, 1.) + sm(1., .8, r) * .3) * shown;
+  o = vec4((c * (lines * 1.5 + glow * 1.1) + vec3(1., .94, 1.) * hands * 1.2) * drawn, min((lines + hands) * drawn * .6, 1.) + sm(1., .8, r) * .3) * shown;
 }`;

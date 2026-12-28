@@ -42,6 +42,9 @@ export function drag(h, e) {
   if (h.dragged) h.drag = { x: h.from.atX + x, y: h.from.atY + y };
 }
 export const release = (h) => { h.held = false; h.drag = null; }; // it keeps its speed, so it can be thrown
+// How much the air slows a free heart: the share of its speed it loses in a second when slow. A fast one also makes
+// turbulence, which takes more the faster it is.
+const AIR = 0.5;
 export function settle(h, dt) {
   for (const p of h.pushes) {
     const part = step((p.t + dt) / 0.14) - step(p.t / 0.14); p.t += dt;
@@ -51,7 +54,7 @@ export function settle(h, dt) {
   if (h.drag) {
     const x = h.free ? 'x' : 'ox', y = h.free ? 'y' : 'oy';
     h.vx += ((h.drag.x - h[x]) * 260 - h.vx * 32) * dt; h.vy += ((h.drag.y - h[y]) * 260 - h.vy * 32) * dt; h[x] += h.vx * dt; h[y] += h.vy * dt;
-  } else if (h.free) { h.vx += (h.ax - h.vx * 5) * dt; h.vy += (h.ay - h.vy * 5) * dt; h.x += h.vx * dt; h.y += h.vy * dt; }
+  } else if (h.free) { const air = AIR + Math.hypot(h.vx, h.vy) / (h.size * 9); h.vx += (h.ax - h.vx * air) * dt; h.vy += (h.ay - h.vy * air) * dt; h.x += h.vx * dt; h.y += h.vy * dt; }
   else { h.vx += (-h.ox * 8 - h.vx * 5.7 + (h.ax ?? 0)) * dt; h.vy += (-h.oy * 8 - h.vy * 5.7 + (h.ay ?? 0)) * dt; h.ox += h.vx * dt; h.oy += h.vy * dt; }
   const drag = 0.3 + 0.45 * (1 + Math.cos(h.turn)) * Math.exp(-((h.turnV / 0.9) ** 2)); // more when slow and nearly upright, so it comes to rest
   h.turnV += (-Math.sin(h.turn) * 1.1 - h.turnV * drag) * dt; h.turn += h.turnV * dt; h.turn -= TAU * Math.round(h.turn / TAU);
@@ -71,7 +74,8 @@ export function repel(free, tied, reach, core, gap, pip, [left, top, right, bott
   const most = 1.7 * gap, push = 0.03 * most, soft = (0.5 * gap) ** 2, hard = 2 * push * gap ** 5, tiedSoft = (0.3 * reach) ** 2, tiedHard = 0.5 * push * reach ** 5, solid = (260 * most) / core, near = pip * pip, firm = (70 * most) / pip; // soft from afar (`push`), solid inside `core`
   tied.ax = tied.ay = 0;
   const s = 0.1 * gap, wallSoft = (0.2 * gap) ** 2, wallHard = push * (0.5 * gap) ** 5, cx = tied.x + tied.ox, cy = tied.y + tied.oy, n = free.length;
-  const wall = (d) => { const near = d > 9 * s ? d : s * Math.log1p(Math.exp(d / s)), q = near * near + wallSoft; return wallHard / (q * q * Math.sqrt(q)); };
+  const edge = 0.45 * pip, give = 0.08 * pip; // hearts bounce off the edges of the screen
+  const wall = (d) => { const deep = (edge - d) / give, bounce = 200 * give * (deep > 30 ? deep : Math.log1p(Math.exp(deep))); const near = d > 9 * s ? d : s * Math.log1p(Math.exp(d / s)), q = near * near + wallSoft; return wallHard / (q * q * Math.sqrt(q)) + bounce; };
   for (let i = 0; i < n; i++) {
     const h = free[i], x = h.x - cx, y = h.y - cy, r = x * x + y * y, q = r + tiedSoft, f = tiedHard / (q * q * q) + solid * Math.exp(-2 * (r / (core * core)) ** 2);
     h.ax = x * f + wall(h.x - left) - wall(right - h.x); h.ay = y * f + wall(h.y - top) - wall(bottom - h.y);
