@@ -41,7 +41,7 @@ const PALETTES = {
     flag: ['#7a18d8', '#b64dff', '#e88cff', '#f79cff', '#ffe8ff'] },
 };
 const FIRES = { one: 'First', two: 'Second', hearts: 'Hearts' };
-const SMALL = 56, WIND = 0.3, BLAST = 0.65, PERIOD = 60 / 72, START = 0.1, TOP = 0.86, TAU = Math.PI * 2;
+const SMALL = 30, WIND = 0.3, BLAST = 0.65, PERIOD = 60 / 72, START = 0.1, TOP = 0.86, TAU = Math.PI * 2;
 const mix = (a, b, t) => a + (b - a) * t;
 // The page transition's clock. It leaves (or reaches) the heart with zero speed, acceleration and every higher
 // derivative; its other end is off screen.
@@ -541,20 +541,20 @@ export async function createScene({ calm }) {
     for (let i = blur.length - 1; i > 0; i--) run(P.grow, blur[i - 1], { src: blur[i], px: blur[i].px });
     gl.disable(gl.BLEND);
     const [gx, gy] = spotOf(hearts[0]), ringing = { edge: art.edge, turn: hearts[0].turn, res };
-    run(P.final, null, { ...ringing, glow: T.glow, bloom: blur[0], time, aspect, hole: holeAt(), still: [gx, H - gy, frozen.size, 0.92] });
+    run(P.final, null, { glow: T.glow, bloom: blur[0], time, aspect, hole: holeAt() });
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     const room = S.HEART_ROOM, base = { ...art, res, solid: 0, vio: colors.vio, rest: colors.rest, gradual: colors.gradual[0], ...striped(worn), many: mix(+(worn.from.length > 1), +(worn.to.length > 1), step(worn.turned)), clear: 0.12 * (passing ? passing.t : 1) };
     // Hearts are light, not objects: the fire behind shows through them.
     const heart = (h) => {
       const s = h.size * h.pulse * room, [x, y] = spotOf(h);
-      quad(P.heart, { ...base, box: [x, y, s, s], turn: h.turn, glyph: h.main ? 1 : 0, lit: h.fire, beat: clamp(h.beat + h.kick, 0, 2.5), still: 0.9 * (1 - h.rate) });
+      quad(P.heart, { ...base, box: [x, y, s, s], turn: h.turn, glyph: h.main ? 1 : 0, lit: h.fire, beat: clamp(h.beat + h.kick, 0, 2.5) });
     };
     for (const h of hearts) if (h.pulse > 0.02 && !h.main) heart(h);
     embers.forEach((p, i) => { const a = p.age / p.dur; dotData.set([p.x, p.y, p.size, step(a * 5) * step((1 - a) * 1.5) * (0.65 + 0.35 * Math.sin(p.age * 23 + p.seed)), p.kind], i * 5); });
     if (embers.length) {
       gl.blendFunc(gl.ONE, gl.ONE); gl.bindVertexArray(dots); gl.bindBuffer(gl.ARRAY_BUFFER, dotBuf);
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, dotData, 0, embers.length * 5);
-      P.ember.set({ res, dpr, ink: colors.ink.map((x) => x * (0.3 + 0.7 * frozen.pace)) }); gl.drawArrays(gl.POINTS, 0, embers.length);
+      P.ember.set({ res, dpr, ink: colors.ink }); gl.drawArrays(gl.POINTS, 0, embers.length);
       gl.bindVertexArray(flat); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     }
     if (frozen.k > 0 && frozen.k < 1 && !calm.matches) {
