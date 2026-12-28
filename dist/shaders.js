@@ -104,18 +104,29 @@ void main() {
   float r = length(q - .5) * 2., n = fbm(q * u_fine + vec2(u_seed * 37., u_seed * 11. - u_time * .55 * u_fine));
   o = u_heat * exp(-r * r * 3.2) * sm(1., .7, r) * (.35 + 1.3 * n);
 }`;
-export const ADVECT = `${HEAD}
-uniform sampler2D u_vel, u_src; uniform float u_dt, u_aspect;
+// Air near the black hole, as seen from outside: time runs slower the nearer it is (`lapse`, as for the hearts in fire.js),
+// so what streams in piles up at the edge and never disappears. What is held there moves along with the hole (u_haul).
+const DRIFT = `
+uniform vec4 u_hole; uniform vec2 u_haul; uniform sampler2D u_vel; uniform float u_aspect;
+float lapse(vec2 at) { return u_hole.w > 0. ? max(1. - u_hole.z / (length(vec2(at.x * u_aspect, at.y) - u_hole.xy) + 1e-5), 0.) : 1.; }
+vec2 drift(vec2 at) { return mix(u_haul, texture(u_vel, at).xy, lapse(at)); }`;
+// Air let go by the hole expands: u_swell is where (in screen heights), how many times its own volume a second, and how
+// wide. Air that expands cools by the 0.4th power of its volume, as it does work on the air around it.
+const SWELL = `
+uniform vec4 u_swell;
+float swelling(vec2 p) { vec2 d = (p - u_swell.xy) / u_swell.w; return u_swell.z * exp(-dot(d, d)); }`;
+export const ADVECT = `${HEAD}${DRIFT}
+uniform sampler2D u_src; uniform float u_dt;
 // Follow the flow through its midpoint, so curved paths stay smooth.
 void main() {
-  vec2 k = u_dt / vec2(u_aspect, 1.), m = v - .5 * k * texture(u_vel, v).xy;
-  o = texture(u_src, v - k * texture(u_vel, m).xy);
+  vec2 k = u_dt / vec2(u_aspect, 1.), m = v - .5 * k * drift(v);
+  o = texture(u_src, v - k * drift(m));
 }`;
 // MacCormack step: advect forward, back, and correct the blur, so the flames keep their fine edges.
-export const SHARPEN = `${HEAD}${NOISE}
-uniform sampler2D u_vel, u_src, u_fwd, u_back, u_emit; uniform vec4 u_cool, u_keep; uniform float u_dt, u_aspect, u_level, u_time, u_mood, u_flow; uniform vec4 u_hole; uniform vec2 u_px;
+export const SHARPEN = `${HEAD}${NOISE}${DRIFT}${SWELL}
+uniform sampler2D u_src, u_fwd, u_back, u_emit; uniform vec4 u_cool, u_keep; uniform float u_dt, u_level, u_time, u_mood, u_flow; uniform vec2 u_px;
 void main() {
-  vec2 k = u_dt / vec2(u_aspect, 1.), at = v - k * texture(u_vel, v - .5 * k * texture(u_vel, v).xy).xy;
+  vec2 k = u_dt / vec2(u_aspect, 1.), at = v - k * drift(v - .5 * k * drift(v)); float dt = u_dt * lapse(v); // it burns down slower there too
   vec4 c = texture(u_fwd, v) + vec4(.3, .3, .2, .2) * (texture(u_src, v) - texture(u_back, v));
   vec2 g = (floor(at / u_px - .5) + .5) * u_px;
   vec4 a = texture(u_src, g), b = texture(u_src, g + vec2(u_px.x, 0.)), d = texture(u_src, g + vec2(0., u_px.y)), e = texture(u_src, g + u_px);
@@ -129,7 +140,7 @@ void main() {
   vec2 p = vec2(v.x * u_aspect, v.y) * mix(15., 6.5, u_mood) - vec2(0., u_flow);
   float gap = noise(p) * .6 + noise(p * 2.7 + 7.) * .4;
   cool *= .3 + 3.2 * gap * gap;
-  c = max(c - u_dt * (cool * (.55 + .45 * c) + 4. * max(c - .95, 0.)), 0.);
+  c = max(c - dt * (cool * (.55 + .45 * c) + 4. * max(c - .95, 0.)), 0.);
   vec4 fresh = texture(u_emit, v);
   // Everything burns continuously while the air moves, so spread each source along the path travelled during this step.
   // Otherwise fast air would leave a separate print of the source every step.
@@ -138,11 +149,11 @@ void main() {
   // The hearts' and cursor's flames have no contour: they spread a little as they travel and lose a share of their
   // heat rather than a fixed amount, so they thin out forever instead of stopping, at their root as much as their tip.
   vec2 near = vec2(0.); for (int i = 0; i < 8; i++) { float w = float(i) * .7854; near += texture(u_src, at + vec2(cos(w), sin(w)) * u_px * 2.2).zw; }
-  vec2 soft = mix(texture(u_fwd, v).zw, near / 8., 1. - exp(-u_dt * 34.));
-  o.zw = soft * exp(-u_dt * cool.zw) + fresh.zw * (1. - exp(-u_dt * 13.)) * .62;
+  vec2 soft = mix(texture(u_fwd, v).zw, near / 8., 1. - exp(-dt * 34.));
+  o.zw = soft * exp(-dt * cool.zw) + fresh.zw * (1. - exp(-dt * 13.)) * .62;
   // Where the two fires meet they share their heat rather than adding it up.
   o.xy *= max(c.x + c.y, fresh.x + fresh.y) / max(o.x + o.y, 1e-4);
-  o *= 1. - u_hole.w * sm(1.25, .8, fall / (u_hole.z + 1e-4)) * (1. - exp(-u_dt * 40.)); // what falls in is gone
+  o *= exp(-.4 * u_dt * swelling(vec2(v.x * u_aspect, v.y)));
   o *= u_keep; // the home page has only the cursor's flame
 }`;
 export const FORCE = `${HEAD}${NOISE}
@@ -174,10 +185,10 @@ void main() {
   u *= exp(-u_dt * 2.1);
   o = vec4(clamp(u, -3., 3.), 0., 1.);
 }`;
-export const DIVERGE = `${HEAD}
+export const DIVERGE = `${HEAD}${SWELL}
 uniform sampler2D u_vel, u_heat; uniform vec2 u_px; uniform float u_aspect; uniform vec4 u_hole;
-// Fire draws air in, which pinches its tongues to points. The hole swallows air, so all the air around streams towards it.
-void main() { vec4 h = texture(u_heat, v); vec2 d = (vec2(v.x * u_aspect, v.y) - u_hole.xy) / (u_hole.z + 1e-4); o = vec4(80. * u_hole.w * exp(-dot(d, d)) * u_px.y + (min(h.x + h.y + h.w * .2, 1.) - .9 * min(h.z, 1.)) * 1.5 * u_px.y + .5 * (texture(u_vel, v + vec2(u_px.x, 0.)).x - texture(u_vel, v - vec2(u_px.x, 0.)).x + texture(u_vel, v + vec2(0., u_px.y)).y - texture(u_vel, v - vec2(0., u_px.y)).y)); }`;
+// Fire draws air in, which pinches its tongues to points. All the air around streams towards the hole.
+void main() { vec4 h = texture(u_heat, v); vec2 d = (vec2(v.x * u_aspect, v.y) - u_hole.xy) / (u_hole.z + 1e-4); o = vec4((80. * u_hole.w * exp(-dot(d, d)) - swelling(vec2(v.x * u_aspect, v.y))) * u_px.y + (min(h.x + h.y + h.w * .2, 1.) - .9 * min(h.z, 1.)) * 1.5 * u_px.y + .5 * (texture(u_vel, v + vec2(u_px.x, 0.)).x - texture(u_vel, v - vec2(u_px.x, 0.)).x + texture(u_vel, v + vec2(0., u_px.y)).y - texture(u_vel, v - vec2(0., u_px.y)).y)); }`;
 export const JACOBI = `${HEAD}
 uniform sampler2D u_p, u_div; uniform vec2 u_px;
 void main() {
@@ -207,8 +218,8 @@ void main() {
 
 // Heat to light. Palettes run from the cool edge to the hot core, in linear colour.
 export const GLOW = `${HEAD}${NOISE}
-uniform sampler2D u_heat, u_vel; uniform vec3 u_one[4], u_two[4], u_vio[4], u_vio2[4]; uniform float u_aspect, u_time, u_level, u_gradual, u_mood, u_flow;
-${RAMP}${VEIL}
+uniform sampler2D u_heat; uniform vec3 u_one[4], u_two[4], u_vio[4], u_vio2[4]; uniform float u_time, u_level, u_gradual, u_mood, u_flow;
+${DRIFT}${RAMP}${VEIL}
 void main() {
   vec4 h = texture(u_heat, v); vec2 u = texture(u_vel, v).xy;
   // Thin bright sheets inside the flames, leaning with the flow and rising with it.
@@ -218,6 +229,13 @@ void main() {
   float n1 = 2. * noise(a) - 1., n2 = 2. * noise(a * vec2(2.7, 1.9) + 13.) - 1., sheet = exp(-1.7 * n1 * n1), fine = exp(-1.7 * n2 * n2);
   h.xy *= .36 + .48 * sheet * sheet + .26 * fine * fine * (.4 + sheet);
   h.xy *= mix(.95, .76, u_level); h.zw *= .8;
+  if (u_hole.w > 0.) {
+    // Air that falls towards the hole slows down and so is squeezed, as many times as its time runs slow, and heats up by
+    // the 0.4th power of that: flames burn hotter, and plain air begins to glow, in two arms that wind inwards.
+    vec2 d = vec2(v.x * u_aspect, v.y) - u_hole.xy; float r = length(d) / (u_hole.z + 1e-5) + 1e-3;
+    float hotter = pow(max(lapse(v), .02), -.4 * u_hole.w), arm = .5 + .5 * sin(2. * atan(d.y, d.x) + 5. * log(r) + u_time * 3.);
+    h = (h * hotter + vec4(1. - arm, arm, 0., 0.) * .75 * (hotter - 1.) * (.7 + .6 * noise(vec2(9. * log(r) + u_time * 5., arm * 3.)))) * mix(1., sm(.9, 1.1, r), u_hole.w);
+  }
   float fire = h.x + h.y, s = fire > 1e-4 ? h.y / fire : 0.;
   s = mix(sm(.4, .6, s), s, u_gradual); // stripes, or one fire shading into the other
   vec3 c = mix(ramp(u_one, fire), ramp(u_two, fire), s) 
@@ -225,12 +243,13 @@ void main() {
   o = vec4(c, 1.);
 }`;
 // The cursor's flame, drawn over whatever page is showing.
-export const HAND = `${HEAD}${NOISE}${TONE}${VEIL}
+export const HAND = `${HEAD}${NOISE}${TONE}${VEIL}${LENS}
 uniform sampler2D u_heat; uniform vec3 u_one[4], u_two[4]; uniform vec2 u_hand; uniform float u_aspect, u_time;
 void main() {
   float h = texture(u_heat, v).w * .8;
   float t = sm(.2, .8, .5 + (v.x - u_hand.x) * u_aspect * 8. + .9 * (noise(vec2(v.x * u_aspect, v.y - u_time * .3) * 14.) - .5));
   vec3 c = tone(mix(veil(u_one, h), veil(u_two, h), t));
+  if (u_hole.w > 0.) { float r = length(vec2(v.x * u_aspect, v.y) - u_hole.xy) / (u_hole.z + 1e-5); c = redshift(c, max(r, 1.)) * sm(1., 1.12, r); }
   o = vec4(c, max(c.r, max(c.g, c.b)) * .6);
 }`;
 export const SHRINK = `${HEAD}
@@ -266,33 +285,39 @@ export const BLEND = `${HEAD}
 uniform sampler2D u_a, u_b; uniform float u_k;
 void main() { o = mix(texture(u_a, v), texture(u_b, v), u_k); }`;
 export const UNPACK = `${HEAD}
-uniform sampler2D u_a, u_b, u_va, u_vb, u_now; uniform float u_k, u_span, u_fresh, u_aspect;
+${DRIFT}
+uniform sampler2D u_a, u_b, u_va, u_vb, u_now; uniform float u_k, u_span, u_fresh;
 void main() {
-  vec2 went = mix(texture(u_va, v).xy, texture(u_vb, v).xy, u_k) / vec2(u_aspect, 1.) * u_span;
+  vec2 went = mix(u_haul, mix(texture(u_va, v).xy, texture(u_vb, v).xy, u_k), lapse(v)) / vec2(u_aspect, 1.) * u_span;
   vec4 a = texture(u_a, v - went * u_k), b = texture(u_b, v + went * (1. - u_k));
   o = mix(texture(u_now, v), mix(a * a, b * b, u_k) * 3., u_fresh);
 }`;
 // The fire on the screen.
-// Light is bent as it passes the hole, and none comes back from within: beside it the scene is pushed outwards, and behind
-// it drawn into a ring, with its mirror image inside.
+// Light is bent as it passes the hole, and none comes back from within: the scene beside it is pushed outwards, and seen
+// again, mirrored, on the other side.
 export const FINAL = `${HEAD}${NOISE}${TONE}${LENS}
 uniform sampler2D u_glow, u_bloom; uniform float u_time, u_aspect;
+// The scene's light at a place given from the hole's middle, in its radii. Past the edges of the screen it goes on as its
+// own mirror image, and fades.
+vec3 fire(vec2 p) {
+  vec2 at = (u_hole.xy + p * u_hole.z) / vec2(u_aspect, 1.), past = max(abs(at - .5) - .5, 0.); at = 1. - abs(1. - mod(at, 2.));
+  return (texture(u_glow, at).rgb + texture(u_bloom, at).rgb * .045) * exp(-3. * dot(past, past));
+}
 void main() {
   vec3 c = vec3(0.); float halo = 0.;
   if (u_hole.w > 0.) {
-    vec2 away = vec2(v.x * u_aspect, v.y) - u_hole.xy; float r = length(away) / (u_hole.z + 1e-5) + 1e-3, wide = fwidth(r);
-    // Close to the hole the whole scene is squeezed into a few pixels, so each takes the average of what falls in it.
-    for (int i = 0; i < 8; i++) {
-      float near = max(r + (float(i) - 3.5) / 8. * wide * 1.5, 1e-3);
-      vec2 at = (u_hole.xy + away / r * origin(near, DEEP)) / vec2(u_aspect, 1.);
-      // Past the edges of the screen the scene goes on as its own mirror image, and fades.
-      vec2 past = max(abs(at - .5) - .5, 0.); at = 1. - abs(1. - mod(at, 2.));
-      c += (texture(u_glow, at).rgb + texture(u_bloom, at).rgb * .045) * seen(near) * exp(-3. * dot(past, past)) / 8.;
-    }
+    vec2 away = (vec2(v.x * u_aspect, v.y) - u_hole.xy) / (u_hole.z + 1e-5); float r = length(away) + 1e-3, wide = fwidth(r);
+    // What is near the hole is seen in place, reddened: "from" is where the light seen here set out.
+    float from = r; for (int i = 0; i < 5; i++) from = origin(r, behind(max(from, 0.)));
+    c = redshift(tone(fire(away / r * from)), max(from, 1.)) * sm(1., 1.12, r);
+    // The rest of the scene is seen once more across the hole. It is squeezed into a few pixels there, so each takes the
+    // average of what falls in it.
+    vec3 across = vec3(0.);
+    for (int i = 0; i < 8; i++) { float near = max(r + (float(i) - 3.5) / 8. * wide * 1.5, 1e-3), far = origin(near, DEEP); across += fire(away / r * far) * seen(near) * sm(-2., -6., far) / 8.; }
+    c = 1. - (1. - c) * (1. - tone(across));
     // The light that went round and round before it got away.
     float x = (r - 1.05) / .13; halo = exp(.05 - sqrt(x * x + .0025)) * sm(.94, 1.03, r) * u_hole.w;
-  } else c = texture(u_glow, v).rgb + texture(u_bloom, v).rgb * .045;
-  c = tone(c);
+  } else c = tone(texture(u_glow, v).rgb + texture(u_bloom, v).rgb * .045);
   c = 1. - (1. - c) * exp(-(vec3(.75, .3, 1.5) * halo * halo + 2.6 * pow(halo, 16.)));
   o = vec4(c + (hash(gl_FragCoord.xy + fract(u_time) * 61.) - .5) / 160., 1.);
 }`;
@@ -353,20 +378,22 @@ void main() {
 }`;
 export const EMBER_VS = `#version 300 es
 precision highp float;${NOISE}${LENS}
-layout(location=0) in vec4 a_p; layout(location=1) in float a_k; uniform vec2 u_res; uniform float u_dpr; out vec2 k;
+layout(location=0) in vec4 a_p; layout(location=1) in float a_k; uniform vec2 u_res; uniform float u_dpr; out vec2 k; out float near;
 void main() {
-  k = vec2(a_p.w, a_k); vec2 p = vec2(a_p.x, u_res.y - a_p.y);
+  k = vec2(a_p.w, a_k); near = 0.; vec2 p = vec2(a_p.x, u_res.y - a_p.y);
   if (u_hole.w > 0.) {
     vec2 mid = u_hole.xy * u_res.y, away = p - mid; float size = u_hole.z * u_res.y + 1e-3, s = length(away) / size + 1e-3;
-    p = mid + away * .5 * (1. + sqrt(1. + 3.08 * behind(s) / (s * s))); k.x *= sm(1., 2., s); // a point's image outside the ring
+    p = mid + away * .5 * (1. + sqrt(1. + 3.08 * behind(s) / (s * s))); near = max(s, 1.); // a point's image outside the ring
   }
   gl_PointSize = a_p.z * u_dpr * 5.; gl_Position = vec4(p / u_res * 2. - 1., 0., 1.);
 }`;
 export const EMBER_FS = `#version 300 es
-precision highp float;${NOISE} in vec2 k; out vec4 o; uniform vec3 u_ink[3];
+precision highp float;${NOISE}${LENS} in vec2 k; in float near; out vec4 o; // near: how far from the hole, if there is one
+ uniform vec3 u_ink[3];
 void main() {
   float d = length(gl_PointCoord - .5) * 2.; vec3 c = u_ink[int(k.y + .5)];
   o = vec4((mix(c, vec3(1.), .55) * sm(.34, .12, d) + c * .3 * exp(-d * d * 5.) * sm(1., .6, d)) * k.x, 0.);
+  if (near > 0.) o.rgb = redshift(o.rgb, near);
 }`;
 
 // The scene shows only through a burning heart-shaped hole; the other page is underneath. Red, green and blue

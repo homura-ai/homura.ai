@@ -43,10 +43,10 @@ export function createPast(gl, { pack, unpack, blend }, run, room) {
     // How fast to go back from here, in seconds a second, for the pictures to go by at a steady rate.
     pace(t) { const [a, b] = around(film(), t); return Math.max(1.4, 9 * (b.t - a.t)); },
     // Puts the heat and the air of a moment back. `fresh` goes from 0 to 1 while it takes over from the picture in `now`.
-    // Between two pictures the flames are slid along with the recorded air, which keeps them moving smoothly.
-    show(t, T, now, fresh, aspect) {
+    // Between two pictures the flames are slid along with the recorded air (and whatever a black hole holds, with the hole), which keeps them moving smoothly.
+    show(t, T, now, fresh, aspect, hole, haul) {
       const [a, b, k] = around(film(), t);
-      run(unpack, T.heat[0], { a: a.heat, b: b.heat, va: a.vel, vb: b.vel, now, k, span: Math.min(0.25, b.t - a.t), fresh, aspect }); run(blend, T.vel[0], { a: a.vel, b: b.vel, k });
+      run(unpack, T.heat[0], { a: a.heat, b: b.heat, va: a.vel, vb: b.vel, now, k, span: Math.min(0.25, b.t - a.t), fresh, aspect, hole, haul }); run(blend, T.vel[0], { a: a.vel, b: b.vel, k });
     },
     forget() { [...film(), ...spare.fine, ...spare.rough].forEach(free); spans = [[]]; frames = []; spare = { fine: [], rough: [] }; },
   };
