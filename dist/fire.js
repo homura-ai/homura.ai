@@ -1,12 +1,12 @@
 // The fire: a fluid simulation. Heat rises, curls and cools, passing through the hearts, which it can light.
-import * as S from './shaders.js?v=3d2a1ed67a';
-import { program, target as surface } from './gl.js?v=3d2a1ed67a';
-import { clockFace } from './clock.js?v=3d2a1ed67a';
-import { guide } from './guide.js?v=3d2a1ed67a';
-import { fill } from './heart.js?v=3d2a1ed67a';
-import { heartTextures } from './heartform.js?v=3d2a1ed67a';
-import { createPast } from './past.js?v=3d2a1ed67a';
-import { body, brush, clamp, drag, draw, fall, grab, inherit, learn, loose, release, repel, scatter, settle, shove, step } from './motion.js?v=3d2a1ed67a';
+import * as S from './shaders.js?v=1082bcafec';
+import { program, target as surface } from './gl.js?v=1082bcafec';
+import { clockFace } from './clock.js?v=1082bcafec';
+import { guide } from './guide.js?v=1082bcafec';
+import { fill } from './heart.js?v=1082bcafec';
+import { heartTextures } from './heartform.js?v=1082bcafec';
+import { createPast } from './past.js?v=1082bcafec';
+import { body, brush, clamp, drag, draw, fall, grab, inherit, learn, loose, release, repel, scatter, settle, shove, step } from './motion.js?v=1082bcafec';
 
 // Each palette has two flames, from the cool edge to the hot core: the first and second fire use one each, and
 // the hearts burn with both. In Lesbian they are the two halves of the seven-stripe flag.
@@ -596,7 +596,7 @@ export async function createScene({ calm }) {
       // Between pages, the scene is cut to the burning hole and the great heart stays on top of both.
       const g = passing.box;
       gl.blendFuncSeparate(gl.ONE, gl.SRC_ALPHA, gl.ZERO, gl.SRC_ALPHA);
-      P.burn.set({ ...ringing, t: passing.t, time, at: [g.x, H - g.y], from: g.size * 1.1, to: Math.hypot(W, H) * 3.2 });
+      P.burn.set({ ...ringing, t: passing.t, time, at: [gx, H - gy], from: g.size * 1.1, to: Math.hypot(W, H) * 3.2 });
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     }
@@ -790,6 +790,7 @@ export async function createScene({ calm }) {
     get stopped() { return frozen.on; },
     get heartLit() { return !!hearts[0]?.lit; },
     get great() { return hearts[0]; },
+    get spot() { return spotOf(hearts[0]); }, // where it is drawn
     // The fire page. From the home page it takes over that page's heart: its place, movement and brightness.
     start(from, moving, bright = 1) {
       quench(); running = true; place = 'enter'; target = START; freed = !from;
