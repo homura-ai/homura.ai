@@ -68,7 +68,7 @@ export function body(x, y, halfW, halfH, space, strength = 1) {
 // words on screen push them too.
 // else holds them in place, except a black hole: `loose` goes from 1 to 0 as it takes hold of one, and that alone spreads them into an even triangular tiling.
 export function repel(free, tied, reach, core, gap, pip, [left, top, right, bottom], words) {
-  const most = 1.7 * gap, push = 0.3 * most, soft = (0.5 * gap) ** 2, hard = 2 * push * gap ** 5, tiedSoft = (0.3 * reach) ** 2, tiedHard = 0.5 * push * reach ** 5, solid = (260 * most) / core, near = pip * pip, firm = (70 * most) / pip; // soft from afar (`push`), solid inside `core`
+  const most = 1.7 * gap, push = 0.03 * most, soft = (0.5 * gap) ** 2, hard = 2 * push * gap ** 5, tiedSoft = (0.3 * reach) ** 2, tiedHard = 0.5 * push * reach ** 5, solid = (260 * most) / core, near = pip * pip, firm = (70 * most) / pip; // soft from afar (`push`), solid inside `core`
   tied.ax = tied.ay = 0;
   const s = 0.1 * gap, wallSoft = (0.2 * gap) ** 2, wallHard = push * (0.5 * gap) ** 5, cx = tied.x + tied.ox, cy = tied.y + tied.oy, n = free.length;
   const wall = (d) => { const near = d > 9 * s ? d : s * Math.log1p(Math.exp(d / s)), q = near * near + wallSoft; return wallHard / (q * q * Math.sqrt(q)); };
