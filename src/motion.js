@@ -66,7 +66,7 @@ export function body(x, y, halfW, halfH, space, strength = 1) {
 }
 // Free hearts push each other away, but only when they are close, and the tied one, the walls and the
 // words on screen push them too.
-// else holds them in place, and that alone spreads them into an even triangular tiling.
+// else holds them in place, except a black hole: `loose` goes from 1 to 0 as it takes hold of one, and that alone spreads them into an even triangular tiling.
 export function repel(free, tied, reach, core, gap, pip, [left, top, right, bottom], words) {
   const most = 1.7 * gap, soft = (0.5 * gap) ** 2, hard = 2 * most * gap ** 5, tiedSoft = (0.3 * reach) ** 2, tiedHard = 0.5 * most * reach ** 5, solid = (260 * most) / core, near = pip * pip, firm = (70 * most) / pip; // soft from afar, solid inside `core`
   tied.ax = tied.ay = 0;
@@ -79,11 +79,12 @@ export function repel(free, tied, reach, core, gap, pip, [left, top, right, bott
       const x = h.x - w.line[k], y = h.y - w.y, q = x * x + y * y + w.soft, f = (w.strength * w.mass * most) / (q * q * q);
       h.ax += x * f; h.ay += y * f;
     }
+    h.ax *= h.loose; h.ay *= h.loose;
   }
   for (let i = 0; i < n; i++) {
     const a = free[i], X = a.x, Y = a.y; let ax = 0, ay = 0;
     for (let j = i + 1; j < n; j++) {
-      const b = free[j], x = X - b.x, y = Y - b.y, r = x * x + y * y, q = r + soft; let f = hard / (q * q * q); if (r < 3 * near) f += firm * Math.exp(-2 * (r / near) ** 2);
+      const b = free[j], x = X - b.x, y = Y - b.y, r = x * x + y * y, q = r + soft; let f = hard / (q * q * q); if (r < 3 * near) f += firm * Math.exp(-2 * (r / near) ** 2); f *= a.loose * b.loose;
       const fx = x * f, fy = y * f;
       ax += fx; ay += fy; b.ax -= fx; b.ay -= fy;
     }

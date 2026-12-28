@@ -38,13 +38,34 @@ vec3 veil(vec3 c[4], float h) {
   return k * 2.5 * h * h / (h + .3);
 }`;
 
+// The black hole: a Schwarzschild one, seen from far away. u_hole is its centre in screen heights (y up), the radius of
+// its shadow, and how far open it is. Distances here are in shadow radii, which are 3 * sqrt(3) / 2 horizon radii.
+const LENS = `
+uniform vec4 u_hole;
+const float DEEP = 5.; // how far behind the hole the scene lies
+// The angle light is turned by when it passes at 1 / x: the exact integral to within a hundredth of a radian.
+float bend(float x) { return -log(1. - x) - x * (.2302 + x * (.0637 + x * (.0292 + x * .0167))) - .0604 * pow(x, 7.); }
+// Where light seen at distance r left something that far behind the hole. Below 0 is across the hole, on its other side.
+// Light turned by nearly a right angle or more never came from the scene.
+float origin(float r, float deep) { return r - deep * tan(min(bend(min(1. / r, .999)), 1.5)); }
+float seen(float r) { return sm(1.45, 1.25, bend(min(1. / r, .999))); }
+// Things fall in beside the hole rather than behind it, so near it their light is less bent.
+float behind(float s) { return DEEP * sm(2., 6., s); }
+// Light that climbs out from r loses energy: blue goes first, and what was blue arrives as red, until that too is dark. It
+// skips green on the way, or a violet heart, which a screen makes from red and blue, would turn grey before it reddens.
+vec3 redshift(vec3 c, float r) {
+  float g = sqrt(max(1. - 1. / (r * r), 1e-4)), by = -log(g) / .15; c = pow(max(c, 0.), vec3(2.2));
+  c = vec3(mix(c.r, max(c.r, c.b), sm(0., 1.2, by)), c.g, c.b) * exp(-by * vec3(.2, 1.1, 1.3)) * g * g;
+  return pow(c, vec3(1. / 2.2));
+}`;
+
 export const SCREEN_VS = `#version 300 es
 out vec2 v; void main() { v = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.; gl_Position = vec4(v * 2. - 1., 0., 1.); }`;
 // A rotated square in CSS pixels, y down. q runs 0..1 with y up.
 export const QUAD_VS = `#version 300 es
-uniform vec2 u_res; uniform vec4 u_box; uniform float u_turn; out vec2 v; out vec2 q;
+uniform vec2 u_res; uniform vec4 u_box; uniform float u_turn, u_grow; out vec2 v; out vec2 q; // u_grow makes room around it
 void main() {
-  q = vec2(gl_VertexID & 1, gl_VertexID >> 1);
+  q = (vec2(gl_VertexID & 1, gl_VertexID >> 1) - .5) * (1. + u_grow) + .5;
   vec2 d = (q - .5) * u_box.zw; float c = cos(u_turn), s = sin(u_turn);
   d = vec2(d.x * c + d.y * s, d.y * c - d.x * s);
   v = vec2(u_box.x + d.x, u_res.y - u_box.y + d.y) / u_res;
@@ -149,14 +170,14 @@ void main() {
   vec2 d = p - u_hand.xy; u = mix(u, u_hand.zw, exp(-dot(d, d) * 900.) * min(1., length(u_hand.zw) * 1.5) * .5);
   d = p - u_blast.xy; float r = length(d) + 1e-3;
   u += d / r * u_blast.z * sm(u_blast.w, 0., r) * u_dt;
-  d = u_hole.xy - p; r = length(d) + .04; u += u_hole.w * u_dt * (d * 1.1 + vec2(-d.y, d.x) * 1.5) / (r * r) * sm(1.3, .1, r) * 2.2; // in, and round and round
+  d = u_hole.xy - p; r = length(d) + .04; u += u_hole.w * u_dt * (d * 1.1 + vec2(-d.y, d.x) * .4) / (r * r) * sm(1.3, .1, r) * 2.2; // in, and round and round
   u *= exp(-u_dt * 2.1);
   o = vec4(clamp(u, -3., 3.), 0., 1.);
 }`;
 export const DIVERGE = `${HEAD}
-uniform sampler2D u_vel, u_heat; uniform vec2 u_px;
-// Fire draws air in, which pinches its tongues to points.
-void main() { vec4 h = texture(u_heat, v); o = vec4((min(h.x + h.y + h.w * .2, 1.) - .9 * min(h.z, 1.)) * 1.5 * u_px.y + .5 * (texture(u_vel, v + vec2(u_px.x, 0.)).x - texture(u_vel, v - vec2(u_px.x, 0.)).x + texture(u_vel, v + vec2(0., u_px.y)).y - texture(u_vel, v - vec2(0., u_px.y)).y)); }`;
+uniform sampler2D u_vel, u_heat; uniform vec2 u_px; uniform float u_aspect; uniform vec4 u_hole;
+// Fire draws air in, which pinches its tongues to points. The hole swallows air, so all the air around streams towards it.
+void main() { vec4 h = texture(u_heat, v); vec2 d = (vec2(v.x * u_aspect, v.y) - u_hole.xy) / (u_hole.z + 1e-4); o = vec4(170. * u_hole.w * exp(-dot(d, d)) * u_px.y + (min(h.x + h.y + h.w * .2, 1.) - .9 * min(h.z, 1.)) * 1.5 * u_px.y + .5 * (texture(u_vel, v + vec2(u_px.x, 0.)).x - texture(u_vel, v - vec2(u_px.x, 0.)).x + texture(u_vel, v + vec2(0., u_px.y)).y - texture(u_vel, v - vec2(0., u_px.y)).y)); }`;
 export const JACOBI = `${HEAD}
 uniform sampler2D u_p, u_div; uniform vec2 u_px;
 void main() {
@@ -230,7 +251,13 @@ uniform sampler2D u_edge; uniform float u_turn;
 // Distance to the hearts' own outline, with its tip and notch rounded into curves.
 float heart(vec2 p) { vec2 q = clamp(p, -1.45, 1.45); return soft(u_edge, vec2(q.x, -q.y) / 3. + .5) + length(p - q); }
 // Turned the way the great heart is turned.
-vec2 turned(vec2 p) { float c = cos(u_turn), s = sin(u_turn); return vec2(p.x * c - p.y * s, p.x * s + p.y * c); }`;
+vec2 turned(vec2 p) { float c = cos(u_turn), s = sin(u_turn); return vec2(p.x * c - p.y * s, p.x * s + p.y * c); }
+// How far p is outside the burning ring, which wavers. t is how far the ring has come, from 0 to 1.
+float outside(vec2 p, float size, float t, float time) {
+  return heart(p / size) * size + (noise(p / (size * .42) + vec2(0., -time * .45)) - .5) * size * .07 * ease(t / .5);
+}
+// What is inside the ring, up to where it glows brightest.
+float within(float d, float size) { return 1. / (1. + exp(clamp(d / (size * .05) * 4., -40., 40.))); }`;
 // For the recording in past.js: heat in eight bits, and back again somewhere between two pictures.
 export const PACK = `${HEAD}
 uniform sampler2D u_src;
@@ -246,22 +273,34 @@ void main() {
   o = mix(texture(u_now, v), mix(a * a, b * b, u_k) * 3., u_fresh);
 }`;
 // The fire on the screen.
-// Around u_hole (centre in screen heights, radius, strength) light is bent as it passes, and none comes back from within.
-export const FINAL = `${HEAD}${NOISE}${TONE}${SOFT}
-uniform sampler2D u_glow, u_bloom; uniform float u_time, u_aspect; uniform vec4 u_hole;
+// Light is bent as it passes the hole, and none comes back from within: beside it the scene is pushed outwards, and behind
+// it drawn into a ring, with its mirror image inside.
+export const FINAL = `${HEAD}${NOISE}${TONE}${LENS}
+uniform sampler2D u_glow, u_bloom; uniform float u_time, u_aspect;
 void main() {
-  vec2 at = v, away = vec2(v.x * u_aspect, v.y) - u_hole.xy; float r = length(away) + 1e-4, ring = u_hole.z * 1.5;
-  at -= away / vec2(u_aspect, 1.) * min(u_hole.w * ring * ring / (r * r), 3.);
-  vec3 c = tone(texture(u_glow, at).rgb + texture(u_bloom, at).rgb * .045);
-  float x = (r - u_hole.z) / (u_hole.z * .32 + 1e-4), peak = exp(.05 - sqrt(x * x + .0025)) * u_hole.w;
-  c *= 1. - u_hole.w * (1. - sm(.75, 1.15, r / (u_hole.z + 1e-4)));
-  c = 1. - (1. - c) * exp(-(vec3(.75, .3, 1.5) * peak * peak + 2.6 * pow(peak, 16.)));
+  vec3 c = vec3(0.); float halo = 0.;
+  if (u_hole.w > 0.) {
+    vec2 away = vec2(v.x * u_aspect, v.y) - u_hole.xy; float r = length(away) / (u_hole.z + 1e-5) + 1e-3, wide = fwidth(r);
+    // Close to the hole the whole scene is squeezed into a few pixels, so each takes the average of what falls in it.
+    for (int i = 0; i < 8; i++) {
+      float near = max(r + (float(i) - 3.5) / 8. * wide * 1.5, 1e-3);
+      vec2 at = (u_hole.xy + away / r * origin(near, DEEP)) / vec2(u_aspect, 1.);
+      // Past the edges of the screen the scene goes on as its own mirror image, and fades.
+      vec2 past = max(abs(at - .5) - .5, 0.); at = 1. - abs(1. - mod(at, 2.));
+      c += (texture(u_glow, at).rgb + texture(u_bloom, at).rgb * .045) * seen(near) * exp(-3. * dot(past, past)) / 8.;
+    }
+    // The light that went round and round before it got away.
+    float x = (r - 1.05) / .13; halo = exp(.05 - sqrt(x * x + .0025)) * sm(.94, 1.03, r) * u_hole.w;
+  } else c = texture(u_glow, v).rgb + texture(u_bloom, v).rgb * .045;
+  c = tone(c);
+  c = 1. - (1. - c) * exp(-(vec3(.75, .3, 1.5) * halo * halo + 2.6 * pow(halo, 16.)));
   o = vec4(c + (hash(gl_FragCoord.xy + fract(u_time) * 61.) - .5) / 160., 1.);
 }`;
 // A heart is one shape. Its opacity is highest in the middle and falls smoothly to nothing. The cursor's heart is
 // the same shape and fade, wearing the fire's colours.
 export const HEART_ROOM = 2; // the quad is this much wider than the heart, to hold the fade
-export const HEART_FS = `${HEAD.replace('in vec2 v;', 'in vec2 v; in vec2 q;')}${NOISE}${TONE}${SOFT}
+export const HEART_FS = `${HEAD.replace('in vec2 v;', 'in vec2 v; in vec2 q;')}${NOISE}${TONE}${SOFT}${LENS}
+uniform vec2 u_res; uniform vec4 u_box; uniform float u_turn;
 uniform sampler2D u_shape, u_aura; uniform vec3 u_dye[7], u_next[7]; uniform int u_n, u_m; uniform float u_turned, u_many; uniform float u_glyph, u_lit, u_beat, u_solid, u_gradual, u_clear, u_fade; uniform vec3 u_vio[4], u_rest;
 // The cursor's stripes. Gradual: every colour spreads softly over its neighbours. Striped: each keeps to its band.
 vec3 flag(vec3 dye[7], int n, float y) {
@@ -272,6 +311,16 @@ vec3 flag(vec3 dye[7], int n, float y) {
   return c / max(sum, 1e-6);
 }
 void main() {
+  vec2 q = q; float r = 0.;
+  if (u_hole.w > 0.) {
+    // Seen past the hole: bent like the fire behind it, and once near, drawn out towards it by the tide.
+    vec2 mid = u_hole.xy * u_res.y, own = vec2(u_box.x, u_res.y - u_box.y), away = v * u_res - mid; float size = u_hole.z * u_res.y + 1e-3;
+    r = length(away) / size; if (r < 1.001) discard;
+    float s = length(own - mid) / size, deep = behind(s), from = origin(r, deep) + .35 * (1. - deep / DEEP) / (r * r);
+    vec2 d = mid + away / r * from - own; float c = cos(u_turn), n = sin(u_turn);
+    q = vec2(d.x * c - d.y * n, d.x * n + d.y * c) / u_box.zw + .5;
+    if (max(abs(q.x - .5), abs(q.y - .5)) > .5 || from < -7.) discard;
+  }
   vec2 e = (q - .5) * ${HEART_ROOM.toFixed(2)} + .5, t = vec2(e.x, 1. - e.y);
   vec4 s = texture(u_shape, t);
   // Solid in the middle, then fading outwards along the heart's own shape.
@@ -298,12 +347,21 @@ void main() {
   float melt = .5 + .5 / (1. + exp((dot(hub, hub) - .0157) / .0025));
   vec3 pale = mix(c, vec3(1., .985, 1.), .94);
   c = mix(c, pale, (1. - (1. - ink) * exp(-s.b * 1.1)) * melt * u_glyph);
+  if (r > 0.) { a *= sm(1., 1.12, r) * mix(1., seen(r), behind(length(vec2(u_box.x, u_res.y - u_box.y) - u_hole.xy * u_res.y) / (u_hole.z * u_res.y + 1e-3)) / DEEP); c = redshift(c, r); }
   o = vec4(c * a, a * (1. - u_clear)); // u_clear is how much of the fire behind shows through
 
 }`;
 export const EMBER_VS = `#version 300 es
+precision highp float;${NOISE}${LENS}
 layout(location=0) in vec4 a_p; layout(location=1) in float a_k; uniform vec2 u_res; uniform float u_dpr; out vec2 k;
-void main() { k = vec2(a_p.w, a_k); gl_PointSize = a_p.z * u_dpr * 5.; gl_Position = vec4(a_p.x / u_res.x * 2. - 1., 1. - a_p.y / u_res.y * 2., 0., 1.); }`;
+void main() {
+  k = vec2(a_p.w, a_k); vec2 p = vec2(a_p.x, u_res.y - a_p.y);
+  if (u_hole.w > 0.) {
+    vec2 mid = u_hole.xy * u_res.y, away = p - mid; float size = u_hole.z * u_res.y + 1e-3, s = length(away) / size + 1e-3;
+    p = mid + away * .5 * (1. + sqrt(1. + 3.08 * behind(s) / (s * s))); k.x *= sm(1., 2., s); // a point's image outside the ring
+  }
+  gl_PointSize = a_p.z * u_dpr * 5.; gl_Position = vec4(p / u_res * 2. - 1., 0., 1.);
+}`;
 export const EMBER_FS = `#version 300 es
 precision highp float;${NOISE} in vec2 k; out vec4 o; uniform vec3 u_ink[3];
 void main() {
@@ -320,13 +378,35 @@ void main() {
   // Grows by the same proportion every moment, so opening and closing are exact mirrors of each other.
   vec2 px = turned(v * u_res - u_at);
   float size = u_from * pow(u_to / u_from, u_t);
-  float d = heart(px / size) * size, glow = size * .05;
-  d += (noise(px / (size * .42) + vec2(0., -u_time * .45)) - .5) * size * .07 * ease(u_t / .5);
+  float d = outside(px, size, u_t, u_time), glow = size * .05;
   // The edge is a glow like the hearts' own, and it is fully transparent at its smallest, which is still outside the heart.
   float light = ease(u_t / .16) * ease((1. - u_t) / .15), scene = ease(u_t / .16);
-  float hole = 1. / (1. + exp(clamp(d / glow * 4., -40., 40.)));
+  float hole = within(d, size);
   // The ring's light is one sharp peak, like a pointed bell curve: white at the very tip, violet down its long sides.
   float x = d / glow, peak = exp(.05 - sqrt(x * x * .8 + .0025)), tip = pow(peak, 22.);
   vec3 ring = 1. - exp(-(vec3(.62, .2, 1.5) * peak * peak + vec3(.3, .1, .75) * peak + 3.2 * tip));
   o = vec4(ring * light, hole * scene);
+}`;
+
+// The clock (its face is in clock.js). The burning ring uncovers it on its way out and covers it on its
+// way back: u_ring is the ring's size in pixels, how far it has come and the time it wavers by. The hands and gears
+// go by the fire's own time: they stand still with it, and run backwards when it does (u_back, which also warms the light).
+export const CLOCK = `${HEAD.replace('in vec2 v;', 'in vec2 v; in vec2 q;')}${NOISE}${SOFT}
+${EDGE}
+uniform sampler2D u_face; uniform float u_time, u_back; uniform vec3 u_rest, u_ring; uniform vec2 u_res, u_at; uniform vec4 u_box;
+const float TAU = 6.2831853;
+float face(vec2 p, float turn, int part, float blur) { float c = cos(turn), s = sin(turn); p = vec2(p.x * c - p.y * s, p.x * s + p.y * c); return textureLod(u_face, vec2(p.x, -p.y) * .5 + .5, blur)[part]; }
+float hand(vec2 p, float turn, float from, float to, float wide) {
+  vec2 u = vec2(sin(turn), cos(turn)); float k = (dot(p, u) - from) / (to - from), side = abs(p.x * u.y - p.y * u.x);
+  return k < 0. || k > 1. ? 0. : sm(.006, -.002, side - wide * (1. - k) * sm(0., .12, k));
+}
+void main() {
+  vec2 px = v * u_res - u_at, p = px * 2. / u_box.z; float r = length(p); if (r > 1.) discard; // upright, however the heart and its ring are turned
+  float shown = within(outside(turned(px), u_ring.x, u_ring.y, u_ring.z), u_ring.x) * ease(u_ring.y / .16), fine = max(log2(length(vec2(dFdx(p.x), dFdy(p.x))) * 512.), 0.);
+  float lines = 0., glow = 0., a = -u_time * .16, b = u_time * .24;
+  lines = face(p, 0., 0, fine) * .95 + face(p, a, 1, fine) * .55 + face(p, b, 2, fine) * .6;
+  glow = face(p, 0., 0, 4.5) + face(p, a, 1, 4.5) * .6 + face(p, b, 2, 4.5) * .6;
+  float hands = hand(p, u_time * TAU / 10., .5, .92, .017) + hand(p, u_time * TAU / 120., .5, .76, .026);
+  vec3 c = mix(u_rest, vec3(1., .55, .8), u_back * .8);
+  o = vec4(c * (lines * 1.5 + glow * 1.1) + vec3(1., .94, 1.) * hands * 1.2, min((lines + hands) * .6, 1.) + sm(1., .8, r) * .3) * shown;
 }`;
