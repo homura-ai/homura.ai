@@ -422,7 +422,7 @@ export async function createScene({ calm }) {
       const age = time - h.born;
       h.pop = h.main && (h.shared || frozen.k) ? 1 : step((age - 0.35 - h.d / 1100) / 0.8);
       // The small ones burn out by themselves, and need a moment before they can catch again.
-      const byHand = mouse.on && Math.hypot(h.x - mouse.x, h.y - mouse.y) < h.size * 0.5;
+      const byHand = mouse.on && Math.hypot(h.x - mouse.x, h.y - mouse.y) < h.size * (h.main ? 0.4 : 0.5);
       if (h.free) {
         h.fuel = byHand && h.lit ? Math.max(h.fuel, 3) : h.fuel - tick * h.rate;
         if (h.lit && h.fuel < 0) { h.lit = false; h.fade = 2.5; label(h); }
@@ -634,7 +634,7 @@ export async function createScene({ calm }) {
     if (!calm.matches && e.type === 'pointermove') for (const h of hearts) if (h.held && !h.used && h.from.id === e.pointerId) { drag(h, e); if (h.drag && flight?.heart === h) flight = null; }
     if (!ui && !calm.matches && e.type === 'pointermove') for (const h of hearts) if (!h.drag) {
       const x = e.clientX - h.x - h.ox, y = e.clientY - h.y - h.oy;
-      brush(h, e.movementX || 0, e.movementY || 0, x, y, h.size, since);
+      brush(h, e.movementX || 0, e.movementY || 0, x, y, h.size, since, h.main ? 0.6 : 0.8);
     }
     // Only a mouse becomes the burning heart. A finger just touches things.
     if (e.pointerType !== 'mouse') { mouse.on = false; return; }
@@ -725,6 +725,11 @@ export async function createScene({ calm }) {
   const shut = () => { for (const sheet of sheets) sheet.open(false); };
   const write = () => { $('guide').innerHTML = guide(matchMedia('(pointer: coarse)').matches, calm.matches); };
   write(); calm.addEventListener('change', write);
+  $('guide').addEventListener('click', (e) => {
+    const line = e.target.closest('button'); if (!line) return;
+    const more = line.nextElementSibling, on = more.inert;
+    more.inert = !on; more.classList.toggle('open', on); line.setAttribute('aria-expanded', on);
+  });
   panel.addEventListener('submit', (e) => e.preventDefault());
   panel.addEventListener('input', (e) => {
     const key = e.target.closest('[data-key]')?.dataset.key;
