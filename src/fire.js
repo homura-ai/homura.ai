@@ -1,6 +1,7 @@
 // The fire: a fluid simulation. Heat rises, curls and cools, passing through the hearts, which it can light.
 import * as S from './shaders.js';
 import { program, target as surface } from './gl.js';
+import { clockFace } from './clock.js';
 import { guide } from './guide.js';
 import { fill } from './heart.js';
 import { heartTextures } from './heartform.js';
@@ -132,13 +133,13 @@ export async function createScene({ calm }) {
   };
   const NEVER = 'This browser can’t draw the fire: it needs WebGL 2.', LOST = 'The fire went out. If it doesn’t return, reload the page.';
   let pack, fence, past;
-  let P, T, art, flat, dots, dotBuf;
+  let P, T, art, dial, flat, dots, dotBuf;
   const EMBERS = 420, dotData = new Float32Array(EMBERS * 5);
   function setup() {
     gl.getExtension('EXT_color_buffer_float'); gl.getExtension('EXT_color_buffer_half_float');
     const pass = (fs, vs = S.SCREEN_VS) => program(gl, vs, fs);
-    P = { bed: pass(S.BED), emit: pass(S.EMIT, S.QUAD_VS), advect: pass(S.ADVECT), sharpen: pass(S.SHARPEN), force: pass(S.FORCE), diverge: pass(S.DIVERGE), jacobi: pass(S.JACOBI), project: pass(S.PROJECT), glow: pass(S.GLOW), hand: pass(S.HAND), shrink: pass(S.SHRINK), grow: pass(S.GROW), probe: pass(S.PROBE), pack: pass(S.PACK), blend: pass(S.BLEND), unpack: pass(S.UNPACK), final: pass(S.FINAL), heart: pass(S.HEART_FS, S.QUAD_VS), burn: pass(S.BURN), ember: pass(S.EMBER_FS, S.EMBER_VS) };
-    art = heartTextures(gl); flat = gl.createVertexArray(); dots = gl.createVertexArray(); T = null; fence = null; past = createPast(gl, P, (...a) => { gl.bindVertexArray(flat); gl.disable(gl.BLEND); run(...a); }, matchMedia('(pointer: coarse)').matches ? 10 : 16);
+    P = { bed: pass(S.BED), emit: pass(S.EMIT, S.QUAD_VS), advect: pass(S.ADVECT), sharpen: pass(S.SHARPEN), force: pass(S.FORCE), diverge: pass(S.DIVERGE), jacobi: pass(S.JACOBI), project: pass(S.PROJECT), glow: pass(S.GLOW), hand: pass(S.HAND), shrink: pass(S.SHRINK), grow: pass(S.GROW), probe: pass(S.PROBE), pack: pass(S.PACK), blend: pass(S.BLEND), unpack: pass(S.UNPACK), final: pass(S.FINAL), heart: pass(S.HEART_FS, S.QUAD_VS), burn: pass(S.BURN), clock: pass(S.CLOCK, S.QUAD_VS), ember: pass(S.EMBER_FS, S.EMBER_VS) };
+    art = heartTextures(gl); dial = clockFace(gl); flat = gl.createVertexArray(); dots = gl.createVertexArray(); T = null; fence = null; past = createPast(gl, P, (...a) => { gl.bindVertexArray(flat); gl.disable(gl.BLEND); run(...a); }, matchMedia('(pointer: coarse)').matches ? 10 : 16);
     pack = gl.createBuffer();
     gl.bindVertexArray(dots); dotBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, dotBuf);
     gl.bufferData(gl.ARRAY_BUFFER, dotData.byteLength, gl.DYNAMIC_DRAW);
@@ -200,7 +201,7 @@ export async function createScene({ calm }) {
     pen.textContent = ''; hearts = [];
     for (let key = 0; key <= SMALL; key++) {
       const main = !key, x = W / 2, y = H / 2, el = document.createElement('button'), size = main ? big : pip;
-      const h = { key, main, x, y, d: 0, size, el, seed: rand(key * 17 + 3), born: time, lit: false, fire: 0, ...loose(), extra: 0, kick: 0, tapped: -9, burn: 0, warm: 0, rate: 1, lost: 0, fuel: 0, fade: 0.6, touched: 0, gustX: 0, gustY: 0, airX: 0, airY: 0, offX: 0, offY: 0, resting: 0 };
+      const h = { key, main, x, y, d: 0, size, el, seed: rand(key * 17 + 3), born: time, lit: false, fire: 0, ...loose(), extra: 0, kick: 0, tapped: -9, burn: 0, warm: 0, rate: 1, lost: 0, fuel: 0, fade: 0.6, touched: 0, loose: 1, lapse: 1, gustX: 0, gustY: 0, airX: 0, airY: 0, offX: 0, offY: 0, resting: 0 };
       const was = old.get(key);
       h.free = !main; h.atX = x; h.atY = y; h.dx = h.dy = 0; // free, its x and y move; its button was made at atX, atY
       if (was) {
@@ -302,7 +303,9 @@ export async function createScene({ calm }) {
     feel.stale = true; // what the GPU was asked before this moment no longer holds
     past.show(time, T, T.back, step(frozen.fresh), W / H);
   }
-  // The black hole. It opens where empty space is held, follows the pointer, and bursts when let go.
+  // The black hole. It opens where empty space is held, follows the pointer, and bursts when let go. Seen from here nothing
+  // ever quite falls in: time runs slower and slower for a heart near its edge (`lapse`), so it sinks towards the edge without
+  // reaching it, while its light reddens and goes out. Whatever is that close moves along with the hole.
   const hole = { on: false, wait: 0, k: 0, now: 0, x: 0, y: 0, toX: 0, toY: 0 };
   const openHole = (e) => { hole.burst = false; if (!calm.matches && !frozen.on && !hole.on) Object.assign(hole, { on: true, id: e.pointerId, wait: 0.3, toX: e.clientX, toY: e.clientY }, hole.k ? {} : { x: e.clientX, y: e.clientY }); };
   function shutHole() {
@@ -313,14 +316,17 @@ export async function createScene({ calm }) {
     return true;
   }
   function gape(dt) {
+    for (const h of hearts) h.loose = h.lapse = 1;
     if (hole.on && hole.wait > 0) { hole.wait -= dt; return; }
     hole.k = clamp(hole.k + (hole.on ? dt / 1.1 : -dt / 0.35)); hole.now = step(hole.k); if (!hole.k) return;
     if (hole.on) learn('hole');
-    const follow = 1 - Math.exp(-dt * 9); hole.x += (hole.toX - hole.x) * follow; hole.y += (hole.toY - hole.y) * follow;
-    const reach = Math.hypot(W, H) * 0.3, core = holeSize() * 1.9;
+    const follow = hole.on ? 1 - Math.exp(-dt * 9) : 0, dx = (hole.toX - hole.x) * follow, dy = (hole.toY - hole.y) * follow; hole.x += dx; hole.y += dy;
+    const reach = Math.hypot(W, H) * 0.3, size = holeSize() * hole.now + 1e-3;
     for (const h of hearts) {
-      const x = hole.x - h.x - h.ox, y = hole.y - h.y - h.oy, d = Math.hypot(x, y) || 1, near = hole.now * (h.free ? 1 : 0.12);
-      const pull = near * (7.5 * reach * (d / reach) / (0.12 + (d / reach) ** 2) ** 0.75 - 60 * core * Math.exp(-((d / core) ** 3))), round = near * 8.5 * reach * Math.exp(-0.5 * (d / reach) ** 2);
+      if (h.free) { const d = Math.hypot(hole.x - dx - h.x, hole.y - dy - h.y); h.lapse = Math.max(0, 1 - size / d); h.x += dx * (1 - h.lapse); h.y += dy * (1 - h.lapse); h.lost += dt * (1 - h.lapse); }
+      const x = hole.x - h.x - h.ox, y = hole.y - h.y - h.oy, d = Math.hypot(x, y) || 1, near = hole.now * (h.free ? 1 : 0.12), grip = Math.exp(-((d / (3.5 * size)) ** 2));
+      h.loose = 1 - hole.now * grip;
+      const pull = near * (7.5 * reach * (d / reach) / (0.12 + (d / reach) ** 2) ** 0.75 + 14 * reach * grip), round = near * 8.5 * reach * Math.exp(-0.5 * (d / reach) ** 2) * (1 - grip); // too close to circle, it plunges
       h.ax += (x / d) * pull - (y / d) * round; h.ay += (y / d) * pull + (x / d) * round;
     }
   }
@@ -422,7 +428,7 @@ export async function createScene({ calm }) {
       const age = time - h.born;
       h.pop = h.main && (h.shared || frozen.k) ? 1 : step((age - 0.35 - h.d / 1100) / 0.8);
       // The small ones burn out by themselves, and need a moment before they can catch again.
-      const byHand = mouse.on && Math.hypot(h.x + h.ox - mouse.x, h.y + h.oy - mouse.y) < h.size * (h.main ? 0.4 : 0.5);
+      const byHand = mouse.on && hole.now < 0.5 && Math.hypot(h.x + h.ox - mouse.x, h.y + h.oy - mouse.y) < h.size * (h.main ? 0.4 : 0.5);
       if (h.free) {
         h.fuel = byHand && h.lit ? Math.max(h.fuel, 3) : h.fuel - tick * h.rate;
         if (h.lit && h.fuel < 0) { h.lit = false; h.fade = 2.5; label(h); }
@@ -437,7 +443,7 @@ export async function createScene({ calm }) {
         if (h.warm > 1) ignite(h);
       }
       h.burn = clamp(h.burn + (h.lit ? tick : -tick) * h.rate / (h.lit ? 0.6 : h.fade)); h.fire = step(h.burn);
-      settle(h, tick * (h.drag ? 1 : h.rate)); // time stopped or not, a heart can be moved by hand
+      settle(h, tick * (h.drag ? 1 : h.rate * h.lapse)); // time stopped or not, a heart can be moved by hand
       // Its button goes where it goes.
       if (Math.hypot(h.x + h.ox - h.atX - h.dx, h.y + h.oy - h.atY - h.dy) > 0.4) { h.dx = h.x + h.ox - h.atX; h.dy = h.y + h.oy - h.atY; h.el.style.translate = `${h.dx.toFixed(1)}px ${h.dy.toFixed(1)}px`; }
       if (h.main) { const pose = `translate(-50%, -50%) rotate(${h.turn.toFixed(3)}rad) scale(${(1 + h.swell).toFixed(3)})`; if (pose !== h.pose) h.el.style.transform = h.pose = pose; } // its outline turns too
@@ -450,6 +456,10 @@ export async function createScene({ calm }) {
     for (const p of embers) {
       p.age += dt; const swirl = Math.sin(p.y * 0.021 + p.seed) + Math.sin(p.y * 0.009 - time * 1.7 + p.seed * 2);
       p.vx += (swirl * 130 + wind * 90 - p.vx * 1.3) * dt; p.vy += (-150 - p.vy) * 0.8 * dt;
+      if (hole.now) {
+        const x = hole.x - p.x, y = hole.y - p.y, size = holeSize() * hole.now + 1e-3, d = Math.hypot(x, y) + 1, pull = (hole.now * 5200 * unit() * size) / (d + size);
+        p.vx += ((x - y * 0.7) / d) * pull * dt; p.vy += ((y + x * 0.7) / d) * pull * dt; if (d < size * 1.2) p.age = p.dur;
+      }
       p.x += p.vx * dt; p.y += p.vy * dt;
     }
     embers = embers.filter((p) => p.age < p.dur);
@@ -463,7 +473,7 @@ export async function createScene({ calm }) {
   const quad = (prog, values) => { prog.set(values); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
   const cursorSize = () => clamp(Math.min(W, H) * 0.068, 46, 62) * mouse.glow;
 
-  const holeAt = () => [hole.x / H, 1 - hole.y / H, (holeSize() * (0.35 + 0.65 * hole.now)) / H, hole.now];
+  const holeAt = () => [hole.x / H, 1 - hole.y / H, (holeSize() * hole.now) / H, hole.now];
   function simulate(dt) {
     const res = [W, H], aspect = W / H, L = clamp(level), hand = cursorSize();
     gl.bindVertexArray(flat); gl.disable(gl.BLEND);
@@ -473,7 +483,7 @@ export async function createScene({ calm }) {
     // Lit hearts burn across their whole width, and nothing holds the flames in.
     for (const h of hearts) if (h.fire > 0.01) {
       const s = h.size * h.pulse * S.HEART_ROOM, [x, y] = spotOf(h);
-      quad(P.emit, { aura: art.aura, whole: 1, time, seed: h.seed, fine: h.main ? 6 : 4, res, box: [x, y, s, s], turn: h.turn, heat: [0, 0, h.fire * ((h.main ? 0.95 : 1.9) + h.kick * 0.5), 0] });
+      quad(P.emit, { aura: art.aura, whole: 1, time, seed: h.seed, fine: h.main ? 6 : 4, res, box: [x, y, s, s], turn: h.turn, heat: [0, 0, h.fire * h.lapse * ((h.main ? 0.95 : 1.9) + h.kick * 0.5), 0] });
     }
     if (hand > 3) quad(P.emit, { aura: art.aura, whole: 0, time, fine: 3.1, seed: 0.37, res, box: [mouse.x, mouse.y - hand * 0.5, hand * 1.05, hand * 0.7], turn: 0, heat: [0, 0, 0, 2.2 * (1 - hole.now)] });
     for (const b of blasts) { const s = (170 + b.t * 1050) * b.size, k = [2.6, 2.6, 2.4][b.kind] * tap(b.t / BLAST); quad(P.emit, { aura: art.aura, whole: 0, time, fine: 3.1, seed: b.x / W, res, box: [b.x, b.y, s, s], turn: 0, heat: [0, 1, 2, 3].map((c) => (c === b.kind ? k : 0)) }); }
@@ -482,7 +492,7 @@ export async function createScene({ calm }) {
     const { vel, p, heat } = T;
     run(P.advect, vel[1], { vel: vel[0], src: vel[0], dt, aspect }); vel.reverse();
     run(P.force, vel[1], { mood, hole: holeAt(), vel: vel[0], heat: heat[0], dt, aspect, time, wind, level: L, px: vel[0].px, blast, hand: [mouse.x / H, 1 - mouse.y / H, clamp(mouse.vx / H, -2.5, 2.5) * mouse.glow, clamp(-mouse.vy / H, -2.5, 2.5) * mouse.glow] }); vel.reverse();
-    run(P.diverge, T.div, { vel: vel[0], heat: heat[0], px: vel[0].px });
+    run(P.diverge, T.div, { hole: holeAt(), aspect, vel: vel[0], heat: heat[0], px: vel[0].px });
     for (let i = 0; i < 22; i++) { run(P.jacobi, p[1], { p: p[0], div: T.div, px: vel[0].px }); p.reverse(); }
     run(P.project, vel[1], { p: p[0], vel: vel[0], px: vel[0].px }); vel.reverse();
 
@@ -541,23 +551,26 @@ export async function createScene({ calm }) {
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
     for (let i = blur.length - 1; i > 0; i--) run(P.grow, blur[i - 1], { src: blur[i], px: blur[i].px });
     gl.disable(gl.BLEND);
-    const [gx, gy] = spotOf(hearts[0]), ringing = { edge: art.edge, turn: hearts[0].turn, res };
-    run(P.final, null, { glow: T.glow, bloom: blur[0], time, aspect, hole: holeAt() });
+    const [gx, gy] = spotOf(hearts[0]), ringing = { edge: art.edge, turn: hearts[0].turn, res }, bent = holeAt(), size = holeSize() * hole.now;
+    run(P.final, null, { glow: T.glow, bloom: blur[0], time, aspect, hole: bent });
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    const room = S.HEART_ROOM, base = { ...art, res, solid: 0, vio: colors.vio, rest: colors.rest, gradual: colors.gradual[0], ...striped(worn), many: mix(+(worn.from.length > 1), +(worn.to.length > 1), step(worn.turned)), clear: 0.12 * (passing ? passing.t : 1) };
+    const room = S.HEART_ROOM, base = { ...art, res, solid: 0, vio: colors.vio, rest: colors.rest, gradual: colors.gradual[0], ...striped(worn), many: mix(+(worn.from.length > 1), +(worn.to.length > 1), step(worn.turned)), clear: 0.12 * (passing ? passing.t : 1), hole: bent };
     // Hearts are light, not objects: the fire behind shows through them.
     const heart = (h) => {
       const s = h.size * h.pulse * room, [x, y] = spotOf(h);
-      quad(P.heart, { ...base, box: [x, y, s, s], turn: h.turn, glyph: h.main ? 1 : 0, lit: h.fire, beat: clamp(h.beat + h.kick, 0, 2.5) });
+      // The hole can show a heart far from where it is, or on both of its sides: draw as much of the screen as that takes.
+      const far = Math.hypot(x - hole.x, y - hole.y), wide = far < s / 2 + 7 * size ? Math.max(far, s / 2) : s / 2;
+      quad(P.heart, { ...base, grow: size ? ((wide * 1.42 + 2.7 * size) * 2) / s - 1 : 0, box: [x, y, s, s], turn: h.turn, glyph: h.main ? 1 : 0, lit: h.fire, beat: clamp(h.beat + h.kick, 0, 2.5) });
     };
     for (const h of hearts) if (h.pulse > 0.02 && !h.main) heart(h);
     embers.forEach((p, i) => { const a = p.age / p.dur; dotData.set([p.x, p.y, p.size, step(a * 5) * step((1 - a) * 1.5) * (0.65 + 0.35 * Math.sin(p.age * 23 + p.seed)), p.kind], i * 5); });
     if (embers.length) {
       gl.blendFunc(gl.ONE, gl.ONE); gl.bindVertexArray(dots); gl.bindBuffer(gl.ARRAY_BUFFER, dotBuf);
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, dotData, 0, embers.length * 5);
-      P.ember.set({ res, dpr, ink: colors.ink }); gl.drawArrays(gl.POINTS, 0, embers.length);
+      P.ember.set({ res, dpr, hole: bent, ink: colors.ink }); gl.drawArrays(gl.POINTS, 0, embers.length);
       gl.bindVertexArray(flat); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     }
+    if (frozen.k > 0) { const r = hearts[0].size * 1.9; quad(P.clock, { res, face: dial, box: [gx, gy, r, r], turn: 0, grow: 0, on: step(frozen.k), time, back: step(frozen.flow), rest: colors.rest }); }
     if (frozen.k > 0 && frozen.k < 1 && !calm.matches) {
       gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE); // the ring alone, over everything
       P.burn.set({ ...ringing, t: frozen.t, time: pageTime() % 600, at: [gx, H - gy], from: hearts[0].size * 1.1, to: Math.hypot(W, H) * 3.2 }); gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -583,7 +596,7 @@ export async function createScene({ calm }) {
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     const s = cursorSize() * S.HEART_ROOM;
     if (s < 1) return;
-    quad(P.heart, { ...art, res, box: [mouse.x, mouse.y, s, s], solid: 1, gradual: colors.gradual[0], turn: clamp(mouse.vx * 0.0003, -0.5, 0.5), ...striped(flag), fade: step(mouse.seen * 1.5), glyph: 0, lit: 0, beat: 0 });
+    quad(P.heart, { ...art, res, box: [mouse.x, mouse.y, s, s], solid: 1, gradual: colors.gradual[0], turn: clamp(mouse.vx * 0.0003, -0.5, 0.5), ...striped(flag), hole: [0, 0, 0, 0], grow: 0, fade: step(mouse.seen * 1.5) * (1 - hole.now), glyph: 0, lit: 0, beat: 0 });
   }
 
   let slow = 0, lag = 0, fresh = 5, strikes = 0; // seconds spent drawing slowly; frames to ignore after a change
