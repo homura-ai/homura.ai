@@ -79,8 +79,7 @@ $('home').addEventListener('pointermove', (e) => {
   const since = Math.min(0.05, Math.max(0.004, (e.timeStamp - stroked) / 1000)), b = $('gate').getBoundingClientRect(); stroked = e.timeStamp;
   if (calm.matches) return;
   if (home.held && home.from.id === e.pointerId) { drag(home, e); wake(); }
-  if (!home.drag) brush(home, e.movementX || 0, e.movementY || 0, e.clientX - b.x - b.width / 2 - home.ox, e.clientY - b.y - b.height / 2 - home.oy, b.width, since, 0.6);
-  if (home.pushes.length) wake();
+  if (!home.drag && brush(home, e.movementX || 0, e.movementY || 0, e.clientX - b.x - b.width / 2 - home.ox, e.clientY - b.y - b.height / 2 - home.oy, b.width, since, 0.6)) wake();
 });
 for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) addEventListener(t, (e) => { if (home.from?.id === e.pointerId) release(home); });
 addEventListener('blur', () => release(home));

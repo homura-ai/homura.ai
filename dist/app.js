@@ -1,6 +1,6 @@
-import { BACK, tips } from './guide.js?v=ede3b2406f';
-import { fill } from './heart.js?v=ede3b2406f';
-import { brush, drag, draw, grab, inherit, loose, listeners, release, settle, done } from './motion.js?v=ede3b2406f';
+import { BACK, tips } from './guide.js?v=644b124236';
+import { fill } from './heart.js?v=644b124236';
+import { brush, drag, draw, grab, inherit, loose, listeners, release, settle, done } from './motion.js?v=644b124236';
 
 const $ = (id) => document.getElementById(id);
 const body = document.body, toast = $('toast');
@@ -16,7 +16,7 @@ try {
 
 // If the fire can't be loaded, the links between the pages go back to being plain links, which load everything afresh.
 let stuck = false;
-const load = () => (loading ??= import('./fire.js?v=ede3b2406f').then((m) => m.createScene({ calm })).then((s) => (scene = s)).catch((e) => { stuck = true; throw e; }));
+const load = () => (loading ??= import('./fire.js?v=644b124236').then((m) => m.createScene({ calm })).then((s) => (scene = s)).catch((e) => { stuck = true; throw e; }));
 
 // The page's title and description, for the address bar, bookmarks and sharing.
 function describe(view) {
@@ -79,8 +79,7 @@ $('home').addEventListener('pointermove', (e) => {
   const since = Math.min(0.05, Math.max(0.004, (e.timeStamp - stroked) / 1000)), b = $('gate').getBoundingClientRect(); stroked = e.timeStamp;
   if (calm.matches) return;
   if (home.held && home.from.id === e.pointerId) { drag(home, e); wake(); }
-  if (!home.drag) brush(home, e.movementX || 0, e.movementY || 0, e.clientX - b.x - b.width / 2 - home.ox, e.clientY - b.y - b.height / 2 - home.oy, b.width, since, 0.6);
-  if (home.pushes.length) wake();
+  if (!home.drag && brush(home, e.movementX || 0, e.movementY || 0, e.clientX - b.x - b.width / 2 - home.ox, e.clientY - b.y - b.height / 2 - home.oy, b.width, since, 0.6)) wake();
 });
 for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) addEventListener(t, (e) => { if (home.from?.id === e.pointerId) release(home); });
 addEventListener('blur', () => release(home));

@@ -658,7 +658,7 @@ export async function createScene({ calm }) {
     if (!calm.matches && e.type === 'pointermove') for (const h of hearts) if (h.held && !h.used && h.from.id === e.pointerId) { drag(h, e); if (h.drag && flight?.heart === h) flight = null; }
     if (!ui && !calm.matches && e.type === 'pointermove') for (const h of hearts) if (!h.drag) {
       const x = e.clientX - h.x - h.ox, y = e.clientY - h.y - h.oy;
-      brush(h, e.movementX || 0, e.movementY || 0, x, y, h.size, since, h.main ? 0.6 : 0.8);
+      brush(h, e.movementX || 0, e.movementY || 0, x, y, h.size, since, h.main ? 0.6 : 0.65);
     }
     // Only a mouse becomes the burning heart. A finger just touches things.
     if (e.pointerType !== 'mouse') { mouse.on = false; return; }
