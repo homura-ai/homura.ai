@@ -13,7 +13,7 @@ cpSync(here + 'public', dist, { recursive: true });
 // different versions or keep an old answer.
 const sum = createHash('sha256'); for (const dir of ['src/', 'public/']) for (const f of readdirSync(here + dir, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => `${f.parentPath}/${f.name}`).sort()) sum.update(readFileSync(f));
 const version = '?v=' + sum.update(readFileSync(here + 'build.mjs')).digest('hex').slice(0, 10);
-for (const f of ['app.js', 'fire.js', 'shaders.js', 'gl.js', 'motion.js', 'guide.js', 'past.js', 'clock.js', 'heartform.js', 'heart.mjs'])
+for (const f of ['app.js', 'fire.js', 'shaders.js', 'gl.js', 'motion.js', 'guide.js', 'past.js', 'clock.js', 'light.js', 'heartform.js', 'heart.mjs'])
   writeFileSync(dist + f.replace('.mjs', '.js'), readFileSync(here + 'src/' + f, 'utf8').replace(/((?:from |import\()'\.\/[\w-]+\.js)'/g, `$1${version}'`));
 
 // CSS gradients join straight segments, which leaves visible creases. smooth(kind, color, alpha) in style.css

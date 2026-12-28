@@ -1,6 +1,7 @@
-import { BACK, tips } from './guide.js?v=a4b36d2b4f';
-import { fill } from './heart.js?v=a4b36d2b4f';
-import { brush, drag, draw, grab, inherit, loose, listeners, release, settle, done } from './motion.js?v=a4b36d2b4f';
+import { BACK, tips } from './guide.js?v=0a27b0bff0';
+import { fill } from './heart.js?v=0a27b0bff0';
+import { castLight } from './light.js?v=0a27b0bff0';
+import { brush, drag, draw, grab, inherit, loose, listeners, release, settle, done } from './motion.js?v=0a27b0bff0';
 
 const $ = (id) => document.getElementById(id);
 const body = document.body, toast = $('toast');
@@ -16,7 +17,7 @@ try {
 
 // If the fire can't be loaded, the links between the pages go back to being plain links, which load everything afresh.
 let stuck = false;
-const load = () => (loading ??= import('./fire.js?v=a4b36d2b4f').then((m) => m.createScene({ calm })).then((s) => (scene = s)).catch((e) => { stuck = true; throw e; }));
+const load = () => (loading ??= import('./fire.js?v=0a27b0bff0').then((m) => m.createScene({ calm })).then((s) => (scene = s)).catch((e) => { stuck = true; throw e; }));
 
 // The page's title and description, for the address bar, bookmarks and sharing.
 function describe(view) {
@@ -27,7 +28,7 @@ function describe(view) {
 }
 
 // Both pages' hearts beat on one clock, so nothing jumps when one takes over from the other.
-const sync = () => { for (const a of $('gate').firstElementChild.getAnimations()) a.startTime = 0; };
+const sync = () => { for (const el of [$('gate').firstElementChild, $('light').firstElementChild]) for (const a of el.getAnimations()) a.startTime = 0; };
 
 async function go(view, push = true) {
   if (busy || body.dataset.view === view) return;
@@ -37,6 +38,7 @@ async function go(view, push = true) {
   const rooms = [$('home'), $('enter')];
   try {
     await load();
+    if (view === 'home') shine();
     // Both pages are on screen while one burns into the other. The heart in the middle belongs to both.
     body.dataset.moving = view;
     for (const el of rooms) el.inert = true;
@@ -64,12 +66,23 @@ async function go(view, push = true) {
   if (body.dataset.view === view) arm();
 }
 
+/* ---------- The light the home page's heart casts, in the visitor's colors ---------- */
+const light = $('light').firstElementChild; let lit;
+function shine() {
+  const color = getComputedStyle(document.documentElement).getPropertyValue('--heart');
+  if (color !== lit) castLight(light, lit = color);
+}
+const place = () => { const gate = $('gate'); if (gate.offsetWidth) for (const [k, x] of [['--x', gate.offsetLeft + gate.offsetWidth / 2], ['--y', gate.offsetTop + gate.offsetHeight / 2]]) light.style.setProperty(k, x + 'px'); };
+for (const el of $('home').children) if (el !== light.parentElement) new ResizeObserver(place).observe(el);
+addEventListener('resize', place);
+if (body.dataset.view === 'home') shine();
+
 /* ---------- The home page's heart moves like the ones by the fire ---------- */
-const home = loose(), art = $('gate').firstElementChild, felt = art.nextElementSibling; // drawn, and where it can be touched
+const home = loose(), art = $('gate').firstElementChild, pose = (transform) => $('home').style.setProperty('--pose', transform); // for the heart, its light and where it can be touched
 let frame = 0, then = 0;
 function sway(now) {
   settle(home, Math.min(1 / 30, (now - then) / 1000), Math.max(0.004, (now - then) / 1000)); then = now;
-  art.style.transform = felt.style.transform = `translate(${home.ox}px, ${home.oy}px) rotate(${home.turn}rad) scale(${1 + home.swell})`;
+  pose(`translate(${home.ox}px, ${home.oy}px) rotate(${home.turn}rad) scale(${1 + home.swell})`);
   const still = !home.pushes.length && ['ox', 'oy', 'vx', 'vy', 'turn', 'turnV', 'swell', 'swellV'].every((k) => Math.abs(home[k]) < 0.0005);
   frame = still ? 0 : requestAnimationFrame(sway);
 }
@@ -87,14 +100,14 @@ document.addEventListener('visibilitychange', () => release(home));
 $('gate').addEventListener('contextmenu', (e) => { if (e.pointerType !== 'mouse') e.preventDefault(); }); // a long press holds the heart
 $('gate').addEventListener('pointerdown', (e) => { if (calm.matches || home.held) return; $('gate').setPointerCapture(e.pointerId); const b = $('gate').getBoundingClientRect(); grab(home, e, { x: home.ox, y: home.oy }, e.clientX - b.x - b.width / 2 - home.ox, e.clientY - b.y - b.height / 2 - home.oy, b.width); draw(home, b.x + b.width / 2 - e.clientX, b.y + b.height / 2 - e.clientY, b.width); wake(); });
 
-calm.addEventListener('change', () => { Object.assign(home, loose()); art.style.transform = felt.style.transform = ''; });
+calm.addEventListener('change', () => { Object.assign(home, loose()); pose('none'); });
 
 const plain = (e) => !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button);
 $('gate').addEventListener('click', (e) => { if (e.detail && !calm.matches && home.dragged) return e.preventDefault(); if (plain(e) && !stuck) { e.preventDefault(); go('enter'); } });
 $('back').addEventListener('click', (e) => { if (plain(e) && !stuck) { e.preventDefault(); go('home'); } });
 addEventListener('popstate', () => stuck ? location.reload() : go(location.pathname.startsWith('/enter') ? 'enter' : 'home', false));
 
-/* ---------- Toast after 15 seconds without a click ---------- */
+/* ---------- Toast after 15 seconds without a click, or 10 on the home page ---------- */
 const COLD = 'The fire won’t light. Check your connection and try again.';
 let idle;
 const say = (text) => { toast.textContent = text; toast.classList.add('on'); };
@@ -114,12 +127,12 @@ function hints() {
 }
 // Hints about what hasn't been tried yet.
 const tricks = () => scene?.stopped ? [] : Object.entries(TRICKS()).filter(([t]) => !done.has(t) && (body.dataset.view === 'enter' || HOME.includes(t)) && (!calm.matches || CALM.includes(t))).map(([, hint]) => hint).filter(Boolean);
-// Each hint gets fifteen seconds, then fades into the next. hush() stops the timer, and with it the whole round.
+// The home page's first comes sooner. Each hint gets fifteen seconds, then fades into the next. hush() stops the timer, and with it the whole round.
 const wait = (ms) => new Promise((done) => (idle = setTimeout(done, ms)));
 async function arm() {
   clearTimeout(idle);
   for (let n = 0; ; n++) {
-    await wait(15000);
+    await wait(n || body.dataset.view !== 'home' ? 15000 : 10000);
     const all = hints(), text = all[n % all.length];
     if (busy || !text) return;
     if (toast.classList.contains('on') && toast.textContent !== text) { toast.classList.remove('on'); await wait(850); }
@@ -139,6 +152,6 @@ setInterval(() => {
 for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { if (!isTrick() || performance.now() - trickShown > 5000) hush(); arm(); });
 
 if (body.dataset.view === 'enter') load().then((s) => s.start()).catch((e) => { console.error(e); say(COLD); });
-else (window.requestIdleCallback ?? setTimeout)(() => load().then((s) => { if (!busy && body.dataset.view === 'home') s.rest(); }).catch(() => {}));
+else (window.requestIdleCallback ?? setTimeout)(() => load().then((s) => { if (!busy && body.dataset.view === 'home') { s.rest(); shine(); } }).catch(() => {}));
 arm();
 sync();
