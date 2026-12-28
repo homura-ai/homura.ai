@@ -201,12 +201,12 @@ export async function createScene({ calm }) {
     pen.textContent = ''; hearts = [];
     for (let key = 0; key <= SMALL; key++) {
       const main = !key, x = W / 2, y = H / 2, el = document.createElement('button'), size = main ? big : pip;
-      const h = { key, main, x, y, d: 0, size, el, seed: rand(key * 17 + 3), born: time, lit: false, fire: 0, ...loose(), extra: 0, kick: 0, tapped: -9, burn: 0, warm: 0, rate: 1, lost: 0, fuel: 0, fade: 0.6, touched: 0, loose: 1, lapse: 1, gustX: 0, gustY: 0, airX: 0, airY: 0, offX: 0, offY: 0, resting: 0 };
+      const h = { key, main, x, y, d: 0, size, el, seed: rand(key * 17 + 3), born: time, lit: false, fire: 0, ...loose(), extra: 0, kick: 0, tapped: -9, burn: 0, warm: 0, rate: 1, lost: 0, fuel: 0, fade: 0.6, touched: 0, led: 0, star: 0, loose: 1, lapse: 1, gustX: 0, gustY: 0, airX: 0, airY: 0, offX: 0, offY: 0, resting: 0 };
       const was = old.get(key);
       h.free = !main; h.atX = x; h.atY = y; h.dx = h.dy = 0; // free, its x and y move; its button was made at atX, atY
       if (was) {
         // After a resize a heart carries on from where it was: a free one from the same place on the new screen.
-        for (const k of ['shared', 'born', 'lit', 'fire', 'extra', 'tapped', 'burn', 'warm', 'rate', 'lost', 'fuel', 'fade', 'touched', 'resting']) h[k] = was[k];
+        for (const k of ['shared', 'born', 'lit', 'fire', 'extra', 'tapped', 'burn', 'warm', 'rate', 'lost', 'fuel', 'fade', 'touched', 'led', 'star', 'resting']) h[k] = was[k];
         inherit(h, was); h.swell = (1 + was.swell) * was.size / size - 1;
         if (main) { h.ox += was.x - x; h.oy += was.y - y; } else { h.x = (was.x / field.W) * W; h.y = (was.y / field.H) * H; h.offX = (was.offX / field.W) * W; h.offY = (was.offY / field.H) * H; }
       }
@@ -444,14 +444,18 @@ export async function createScene({ calm }) {
         if (h.resting || (h.free && h.burn > 0) || passing?.dir < 0 || (h.main && !freed && level <= 0.3)) h.warm = 0;
         if (h.warm > 1) ignite(h);
       }
-      h.burn = clamp(h.burn + (h.lit ? tick : -tick) * h.rate * h.lapse / (h.lit ? 0.6 : h.fade)); h.fire = step(h.burn);
+      h.burn = clamp(h.burn + (h.lit ? tick : -tick) * h.rate * h.lapse / (h.lit ? 0.6 : h.fade)); 
+      // The heart that leads the flight stands out: larger, white-hot, burning and shedding sparks, on top of the
+      // rest, which dim.
+      h.led = clamp(h.led + (flight?.lead === h ? real : -real) / 0.6); h.star = step(h.led); h.fire = 1 - (1 - step(h.burn)) * (1 - h.star);
+      if (h.star && Math.random() < dt * 45 * h.star) ember(h.x + (Math.random() - 0.5) * h.size * 0.7, h.y + (Math.random() - 0.5) * h.size * 0.7, 2, h.vx * 0.15 + (Math.random() - 0.5) * 90, h.vy * 0.15 + (Math.random() - 0.5) * 90);
       settle(h, tick * (h.drag ? 1 : h.rate * h.lapse)); // time stopped or not, a heart can be moved by hand
       // Its button goes where it goes.
       if (Math.hypot(h.x + h.ox - h.atX - h.dx, h.y + h.oy - h.atY - h.dy) > 0.4) { h.dx = h.x + h.ox - h.atX; h.dy = h.y + h.oy - h.atY; h.el.style.translate = `${h.dx.toFixed(1)}px ${h.dy.toFixed(1)}px`; }
       if (h.main) { const pose = `translate(-50%, -50%) rotate(${h.turn.toFixed(3)}rad) scale(${(1 + h.swell).toFixed(3)})`; if (pose !== h.pose) h.el.style.transform = h.pose = pose; } // its outline turns too
       h.kick = 1.5 * tap((time - h.tapped) / 0.8);
-      h.beat = pulseAt(pageTime() - h.lost - h.d / 2600) + h.extra * (1 - step(age / 0.6));
-      h.pulse = Math.max(0, h.pop) * (1 + h.swell);
+      h.beat = pulseAt(pageTime() - h.lost - h.d / 2600) + h.extra * (1 - step(age / 0.6)) + 1.3 * h.star;
+      h.pulse = Math.max(0, h.pop) * (1 + h.swell) * (1 + 0.6 * h.star);
       if (h.lit && Math.random() < dt * (h.main ? 6 : 0.6)) ember(h.x + (Math.random() - 0.5) * h.size * 0.5, h.y - h.size * 0.5, 2, (Math.random() - 0.5) * 50);
     }
     if (level > 0.03 && Math.random() < dt * (10 + level * 60)) ember(Math.random() * W, H * (1 - level * Math.random() * 0.8), Math.random() < 0.5 ? 0 : 1, (Math.random() - 0.5) * 60, -mix(60, 200, Math.random()) - level * 160);
@@ -561,13 +565,14 @@ export async function createScene({ calm }) {
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     const room = S.HEART_ROOM, base = { ...art, res, solid: 0, vio: colors.vio, rest: colors.rest, gradual: colors.gradual[0], ...striped(worn), many: mix(+(worn.from.length > 1), +(worn.to.length > 1), step(worn.turned)), clear: 0.12 * (passing ? passing.t : 1), hole: bent };
     // Hearts are light, not objects: the fire behind shows through them.
+    const lead = Math.max(...hearts.map((h) => h.star));
     const heart = (h) => {
       const s = h.size * h.pulse * room, [x, y] = spotOf(h);
       // The hole can show a heart far from where it is, or on both of its sides: draw as much of the screen as that takes.
       const far = Math.hypot(x - hole.x, y - hole.y), wide = far < s / 2 + 7 * size ? Math.max(far, s / 2) : s / 2;
-      quad(P.heart, { ...base, grow: size ? ((wide * 1.42 + 2.7 * size) * 2) / s - 1 : 0, box: [x, y, s, s], turn: h.turn, glyph: h.main ? 1 : 0, lit: h.fire, beat: clamp(h.beat + h.kick, 0, 2.5) });
+      quad(P.heart, { ...base, grow: size ? ((wide * 1.42 + 2.7 * size) * 2) / s - 1 : 1.4 * h.star, star: h.star, dim: h.main ? 0 : 0.5 * lead * (1 - h.star), box: [x, y, s, s], turn: h.turn, glyph: h.main ? 1 : 0, lit: h.fire, beat: clamp(h.beat + h.kick, 0, 2.5) });
     };
-    for (const h of hearts) if (h.pulse > 0.02 && !h.main) heart(h);
+    for (const h of [...hearts].sort((a, b) => a.star - b.star)) if (h.pulse > 0.02 && !h.main) heart(h);
     embers.forEach((p, i) => { const a = p.age / p.dur; dotData.set([p.x, p.y, p.size, step(a * 5) * step((1 - a) * 1.5) * (0.65 + 0.35 * Math.sin(p.age * 23 + p.seed)), p.kind], i * 5); });
     if (embers.length) {
       gl.blendFunc(gl.ONE, gl.ONE); gl.bindVertexArray(dots); gl.bindBuffer(gl.ARRAY_BUFFER, dotBuf);
