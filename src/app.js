@@ -117,6 +117,9 @@ $('gate').addEventListener('pointerdown', (e) => { if (calm.matches || home.held
 
 calm.addEventListener('change', () => { Object.assign(home, loose()); pose('none'); });
 
+// The browser's own dragging of links and selected text would show a see-through copy of the page, and end the page's own.
+addEventListener('dragstart', (e) => e.preventDefault());
+
 const plain = (e) => !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button);
 $('gate').addEventListener('click', (e) => { if (e.detail && !calm.matches && home.dragged) return e.preventDefault(); if (plain(e) && !stuck) { e.preventDefault(); go('enter'); } });
 $('back').addEventListener('click', (e) => { if (plain(e) && !stuck) { e.preventDefault(); go('home'); } });

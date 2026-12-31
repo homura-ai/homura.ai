@@ -2,8 +2,8 @@
 // forge('light', colors). This file is both the page's side of it and the worker itself. Where workers can't do it, the
 // page does.
 const jobs = {
-  heart: async () => (await import('./heartform.js?v=769ad75cc0')).heartPixels(),
-  light: async (fill) => (await import('./light.js?v=769ad75cc0')).lightOn(fill),
+  heart: async () => (await import('./heartform.js?v=1ce55cef61')).heartPixels(),
+  light: async (fill) => (await import('./light.js?v=1ce55cef61')).lightOn(fill),
 };
 if (typeof document === 'undefined') {
   onmessage = async ({ data: { id, job, given } }) => {
