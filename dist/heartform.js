@@ -1,7 +1,7 @@
 // Builds the heart's textures: its outline and glyph, and its soft glow.
-import { slate } from './forge.js?v=769ad75cc0';
-import { HEART, SIGN, SIGN_BOX } from './heart.js?v=769ad75cc0';
-import { HEART_ROOM } from './shaders.js?v=769ad75cc0';
+import { slate } from './forge.js?v=1ce55cef61';
+import { HEART, SIGN, SIGN_BOX } from './heart.js?v=1ce55cef61';
+import { HEART_ROOM } from './shaders.js?v=1ce55cef61';
 
 function paint(size, draw) {
   const g = slate(size).getContext('2d', { willReadFrequently: true });

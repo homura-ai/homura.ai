@@ -1,6 +1,6 @@
-import { fill } from './heart.js?v=769ad75cc0';
-import { forge } from './forge.js?v=769ad75cc0';
-import { brush, drag, draw, grab, inherit, loose, release, settle } from './motion.js?v=769ad75cc0';
+import { fill } from './heart.js?v=1ce55cef61';
+import { forge } from './forge.js?v=1ce55cef61';
+import { brush, drag, draw, grab, inherit, loose, release, settle } from './motion.js?v=1ce55cef61';
 
 const $ = (id) => document.getElementById(id);
 const body = document.body, toast = $('toast');
@@ -16,7 +16,7 @@ try {
 
 // If the fire can't be loaded, the links between the pages go back to being plain links, which load everything afresh.
 let stuck = false;
-const load = () => (loading ??= import('./fire.js?v=769ad75cc0').then((m) => m.createScene({ calm })).then((s) => (scene = s)).catch((e) => { stuck = true; throw e; }));
+const load = () => (loading ??= import('./fire.js?v=1ce55cef61').then((m) => m.createScene({ calm })).then((s) => (scene = s)).catch((e) => { stuck = true; throw e; }));
 
 // The page's title and description, for the address bar, bookmarks and sharing.
 function describe(view) {
@@ -116,6 +116,9 @@ $('gate').addEventListener('contextmenu', (e) => { if (e.pointerType !== 'mouse'
 $('gate').addEventListener('pointerdown', (e) => { if (calm.matches || home.held) return; $('gate').setPointerCapture(e.pointerId); const b = $('gate').getBoundingClientRect(); grab(home, e, { x: home.ox, y: home.oy }, e.clientX - b.x - b.width / 2 - home.ox, e.clientY - b.y - b.height / 2 - home.oy, b.width); draw(home, b.x + b.width / 2 - e.clientX, b.y + b.height / 2 - e.clientY, b.width); wake(); });
 
 calm.addEventListener('change', () => { Object.assign(home, loose()); pose('none'); });
+
+// The browser's own dragging of links and selected text would show a see-through copy of the page, and end the page's own.
+addEventListener('dragstart', (e) => e.preventDefault());
 
 const plain = (e) => !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button);
 $('gate').addEventListener('click', (e) => { if (e.detail && !calm.matches && home.dragged) return e.preventDefault(); if (plain(e) && !stuck) { e.preventDefault(); go('enter'); } });
